@@ -59,6 +59,7 @@ function Navbar() {
   if (isCustomer) {
     navItems.push(
       { label: "My Account", path: "/account" },
+      { label: "Address Book", path: "/account/addresses" },
       { label: "My Orders", path: "/my-orders" },
       { label: "Wishlist", path: "/wishlist" },
       { label: "Cart", path: "/cart" },
@@ -70,27 +71,31 @@ function Navbar() {
   const accountItems = [
     ...(isCustomer
       ? [
-          {
-            label: "My Account",
-            onClick: () => navigate("/account"),
-          },
-          {
-            label: "Profile",
-            onClick: () => navigate("/profile"),
-          },
-          {
-            label: "My Orders",
-            onClick: () => navigate("/my-orders"),
-          },
-          {
-            label: "Wishlist",
-            onClick: () => navigate("/wishlist"),
-          },
-          {
-            label: "Cart",
-            onClick: () => navigate("/cart"),
-          },
-        ]
+        {
+          label: "My Account",
+          onClick: () => navigate("/account"),
+        },
+        {
+          label: "Address Book",
+          onClick: () => navigate("/account/addresses"),
+        },
+        {
+          label: "Profile",
+          onClick: () => navigate("/profile"),
+        },
+        {
+          label: "My Orders",
+          onClick: () => navigate("/my-orders"),
+        },
+        {
+          label: "Wishlist",
+          onClick: () => navigate("/wishlist"),
+        },
+        {
+          label: "Cart",
+          onClick: () => navigate("/cart"),
+        },
+      ]
       : []),
     { type: "divider" },
     {
@@ -223,11 +228,10 @@ function Navbar() {
                 aria-current={
                   isActive(item.path) ? "page" : undefined
                 }
-                className={`rounded-lg px-3 py-3 text-sm font-medium no-underline transition-colors ${
-                  isActive(item.path)
+                className={`rounded-lg px-3 py-3 text-sm font-medium no-underline transition-colors ${isActive(item.path)
                     ? "bg-[#E5EDE7] text-[#1A2E26]"
                     : "text-[#68766F] hover:bg-[#E5EDE7] hover:text-[#1A2E26]"
-                }`}
+                  }`}
               >
                 {item.label}
               </Link>
