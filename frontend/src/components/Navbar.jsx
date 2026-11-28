@@ -58,17 +58,22 @@ function Navbar() {
   // Customer navigation
   if (isCustomer) {
     navItems.push(
+      { label: "My Account", path: "/account" },
       { label: "My Orders", path: "/my-orders" },
       { label: "Wishlist", path: "/wishlist" },
       { label: "Cart", path: "/cart" },
-      { label: "Become a Seller", path: "/become-seller" },
-      { label: "Profile", path: "/profile" }
+      { label: "Become a Seller", path: "/become-seller" }
     );
   }
 
+  // Account dropdown
   const accountItems = [
     ...(isCustomer
       ? [
+          {
+            label: "My Account",
+            onClick: () => navigate("/account"),
+          },
           {
             label: "Profile",
             onClick: () => navigate("/profile"),
@@ -80,6 +85,10 @@ function Navbar() {
           {
             label: "Wishlist",
             onClick: () => navigate("/wishlist"),
+          },
+          {
+            label: "Cart",
+            onClick: () => navigate("/cart"),
           },
         ]
       : []),
@@ -135,7 +144,7 @@ function Navbar() {
                 <DropdownMenu
                   placement="below"
                   alignment="end"
-                  menuWidth={190}
+                  menuWidth={200}
                   items={accountItems}
                   renderTrigger={(triggerProps) => (
                     <button
@@ -224,6 +233,22 @@ function Navbar() {
               </Link>
             ))}
           </div>
+
+          {isCustomer && (
+            <div className="mt-4 border-t border-[#E5E9E5] pt-3">
+              <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-[#89958D]">
+                Account
+              </p>
+
+              <Link
+                to="/profile"
+                onClick={() => setMenuOpen(false)}
+                className="block rounded-lg px-3 py-3 text-sm font-medium text-[#68766F] no-underline transition-colors hover:bg-[#E5EDE7] hover:text-[#1A2E26]"
+              >
+                Edit Profile
+              </Link>
+            </div>
+          )}
 
           {userInfo && (
             <button

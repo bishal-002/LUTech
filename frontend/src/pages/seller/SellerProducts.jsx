@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   getMyProducts,
+  createProduct,
   deleteProduct,
   updateProduct,
 } from "../../services/productService";
@@ -40,9 +41,8 @@ function StatusBadge({ status }) {
 
   return (
     <span
-      className={`rounded-full px-3 py-1 text-[10px] font-bold ${
-        moderationStyles[status] || "bg-gray-100 text-gray-600"
-      }`}
+      className={`rounded-full px-3 py-1 text-[10px] font-bold ${moderationStyles[status] || "bg-gray-100 text-gray-600"
+        }`}
     >
       {label}
     </span>
@@ -81,7 +81,7 @@ function SellerProducts() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to load your products."
+        "Unable to load your products."
       );
     } finally {
       setLoading(false);
@@ -219,10 +219,10 @@ function SellerProducts() {
     const updatedVariants = variants.map((variant, index) =>
       index === editingVariantIndex
         ? {
-            ...variant,
-            salePrice,
-            stockQuantity,
-          }
+          ...variant,
+          salePrice,
+          stockQuantity,
+        }
         : variant
     );
 
@@ -242,11 +242,11 @@ function SellerProducts() {
         previous.map((product) =>
           product._id === editingProduct._id
             ? {
-                ...product,
-                ...(savedProduct || {}),
-                brandId: product.brandId,
-                categoryId: product.categoryId,
-              }
+              ...product,
+              ...(savedProduct || {}),
+              brandId: product.brandId,
+              categoryId: product.categoryId,
+            }
             : product
         )
       );
@@ -259,11 +259,172 @@ function SellerProducts() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          err.response?.data?.errors?.join(" ") ||
-          "Unable to update product inventory."
+        err.response?.data?.errors?.join(" ") ||
+        "Unable to update product inventory."
       );
     } finally {
       setSavingId("");
+    }
+  };
+
+  const [duplicatingId, setDuplicatingId] = useState("");
+
+  const handleDuplicate = async (product) => {
+    const confirmed = window.confirm(
+      `Create a duplicate listing from "${product.title}"?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDuplicatingId(product._id);
+      setError("");
+      setSuccess("");
+
+      const timestamp = Date.now().toString().slice(-8);
+
+      // Build a fresh product payload.
+      // Do not copy database IDs, seller ownership or moderation data.
+      const duplicateData = {
+        title: `${product.title} (Copy)`,
+        brandId:
+          product.brandId?._id || product.brandId,
+        mpn: `${product.mpn}-COPY-${timestamp}`.slice(0, 100),
+        categoryId:
+          product.categoryId?._id || product.categoryId,
+
+        tags: [...(product.tags || [])],
+        condition: product.condition,
+        conditionNotes: product.conditionNotes || "",
+        regionVariant: product.regionVariant,
+        gtin: product.gtin || "",
+
+        images: (product.images || []).map((image) => ({
+          url: image.url,
+          slot: image.slot,
+          variantValue: image.variantValue || null,
+        })),
+
+        videoUrl: product.videoUrl || "",
+        highlights: [...(product.highlights || [])],
+        description: product.description,
+        boxContents: (product.boxContents || []).map((item) => ({
+          qty: item.qty,
+          item: item.item,
+        })),
+
+        plugType: product.plugType || "",
+        includesAdapter: Boolean(product.includesAdapter),
+
+        hasVariants: Boolean(product.hasVariants),
+
+        variantOptions: (product.variantOptions || []).map(
+          (option) => ({
+            name: option.name,
+            values: [...(option.values || [])],
+          })
+        ),
+
+        variants: (product.variants || []).map(
+          (variant, index) => ({
+            sku: `${variant.sku}-COPY-${timestamp}-${index + 1}`.slice(
+              0,
+              50
+            ),
+            attributes: { ...(variant.attributes || {}) },
+            regularPrice: variant.regularPrice,
+            salePrice: variant.salePrice ?? null,
+
+            // Start the duplicate with zero stock.
+            // This prevents accidental overselling.
+            stockQuantity: 0,
+
+            lowStockThreshold:
+              variant.lowStockThreshold ?? 3,
+
+            maxOrderQuantity:
+              variant.maxOrderQuantity ?? null,
+
+            isDefault: Boolean(variant.isDefault),
+          })
+        ),
+
+        warrantyType: product.warrantyType,
+        warrantyDuration: product.warrantyDuration
+          ? {
+            value: product.warrantyDuration.value ?? null,
+            unit: product.warrantyDuration.unit,
+          }
+          : null,
+
+        warrantyPolicy: product.warrantyPolicy || "",
+        returnPolicy: product.returnPolicy,
+
+        shipping: product.shipping
+          ? {
+            weightGrams:
+              product.shipping.weightGrams ?? null,
+            dimensions: {
+              lengthCm:
+                product.shipping.dimensions?.lengthCm ?? null,
+              widthCm:
+                product.shipping.dimensions?.widthCm ?? null,
+              heightCm:
+                product.shipping.dimensions?.heightCm ?? null,
+            },
+          }
+          : null,
+
+        dispatchTime: product.dispatchTime,
+        preorderReleaseDate:
+          product.preorderReleaseDate || null,
+
+        specifications: (product.specifications || []).map(
+          (specification) => ({
+            group: specification.group,
+            key: specification.key,
+            label: specification.label,
+            value: specification.value,
+          })
+        ),
+
+        compatibility: product.compatibility
+          ? {
+            mode: product.compatibility.mode,
+            devices: product.compatibility.devices || [],
+            notes: product.compatibility.notes || "",
+          }
+          : {
+            mode: "not_applicable",
+            devices: [],
+            notes: "",
+          },
+      };
+
+      const response = await createProduct(duplicateData);
+
+      const newProduct = response.product;
+
+      if (newProduct) {
+        setProducts((previous) => [
+          newProduct,
+          ...previous,
+        ]);
+      } else {
+        await fetchProducts();
+      }
+
+      setSuccess(
+        "Duplicate listing created successfully. Its stock is zero and it must be managed independently."
+      );
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        err.response?.data?.errors?.join(" ") ||
+        "Unable to duplicate this product."
+      );
+    } finally {
+      setDuplicatingId("");
     }
   };
 
@@ -289,7 +450,7 @@ function SellerProducts() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to delete this product."
+        "Unable to delete this product."
       );
     } finally {
       setDeletingId("");
@@ -540,6 +701,20 @@ function SellerProducts() {
 
                           <button
                             type="button"
+                            disabled={
+                              duplicatingId === product._id ||
+                              Boolean(duplicatingId)
+                            }
+                            onClick={() => handleDuplicate(product)}
+                            className="rounded-lg border border-[#DCE5DD] bg-white px-3 py-2 text-xs font-bold text-[#52685D] hover:bg-[#F4F6F4] disabled:opacity-50"
+                          >
+                            {duplicatingId === product._id
+                              ? "Duplicating..."
+                              : "Duplicate"}
+                          </button>
+
+                          <button
+                            type="button"
                             disabled={deletingId === product._id}
                             onClick={() => handleDelete(product)}
                             className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"
@@ -612,7 +787,7 @@ function SellerProducts() {
                     <option key={`${item.sku}-${index}`} value={index}>
                       {item.sku}
                       {item.attributes &&
-                      Object.keys(item.attributes).length
+                        Object.keys(item.attributes).length
                         ? ` — ${Object.values(item.attributes).join(" / ")}`
                         : ""}
                       {item.isDefault ? " (Default)" : ""}
