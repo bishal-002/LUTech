@@ -26,6 +26,7 @@ import BecomeSeller from "./pages/customer/BecomeSeller";
 import CustomerWishlist from "./pages/customer/CustomerWishlist";
 import CustomerAccountDashboard from "./pages/customer/CustomerAccountDashboard";
 import CustomerAddressBook from "./pages/customer/CustomerAddressBook";
+import CustomerMyGear from "./pages/customer/CustomerMyGear";
 
 // Seller Pages
 import SellerHome from "./pages/seller/SellerHome";
@@ -191,6 +192,7 @@ function App() {
             <Route path="/become-seller" element={<BecomeSeller />} />
             <Route path="/account" element={<CustomerAccountDashboard />} />
             <Route path="/account/addresses" element={<CustomerAddressBook />} />
+            <Route path="/account/my-gear" element={<CustomerMyGear />} />
           </Route>
         </Route>
 

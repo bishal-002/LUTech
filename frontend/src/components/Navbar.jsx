@@ -63,7 +63,8 @@ function Navbar() {
       { label: "My Orders", path: "/my-orders" },
       { label: "Wishlist", path: "/wishlist" },
       { label: "Cart", path: "/cart" },
-      { label: "Become a Seller", path: "/become-seller" }
+      { label: "Become a Seller", path: "/become-seller" },
+      { label: "My Gear", path: "/account/my-gear" },
     );
   }
 
@@ -78,6 +79,10 @@ function Navbar() {
         {
           label: "Address Book",
           onClick: () => navigate("/account/addresses"),
+        },
+        {
+          label: "My Gear",
+          onClick: () => navigate("/account/my-gear"),
         },
         {
           label: "Profile",
@@ -229,8 +234,8 @@ function Navbar() {
                   isActive(item.path) ? "page" : undefined
                 }
                 className={`rounded-lg px-3 py-3 text-sm font-medium no-underline transition-colors ${isActive(item.path)
-                    ? "bg-[#E5EDE7] text-[#1A2E26]"
-                    : "text-[#68766F] hover:bg-[#E5EDE7] hover:text-[#1A2E26]"
+                  ? "bg-[#E5EDE7] text-[#1A2E26]"
+                  : "text-[#68766F] hover:bg-[#E5EDE7] hover:text-[#1A2E26]"
                   }`}
               >
                 {item.label}
@@ -253,6 +258,14 @@ function Navbar() {
               </Link>
             </div>
           )}
+
+          <Link
+            to="/account/my-gear"
+            onClick={() => setMenuOpen(false)}
+            className="block rounded-lg px-3 py-3 text-sm font-medium text-[#68766F] no-underline transition-colors hover:bg-[#E5EDE7] hover:text-[#1A2E26]"
+          >
+            My Gear
+          </Link>
 
           {userInfo && (
             <button
