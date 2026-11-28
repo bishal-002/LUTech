@@ -12,6 +12,7 @@ const navigation = [
   { label: "Verification & KYC", path: "/seller/verification-status", icon: "✓" },
   { label: "Payouts & Earnings", path: "/seller/payouts", icon: "৳" },
   { label: "Disputes & Recoveries", path: "/seller/disputes", icon: "⚖" },
+  { label: "Reviews & Ratings", path: "/seller/reviews", icon: "★" },
 ];
 
 function SellerSidebar({ open, onClose }) {

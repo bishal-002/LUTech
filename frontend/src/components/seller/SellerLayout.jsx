@@ -15,6 +15,7 @@ const PAGE_TITLES = [
   { path: "/seller/verification-status", title: "Verification & KYC" },
   { path: "/seller/payouts", title: "Payouts & Earnings" },
   { path: "/seller/disputes", title: "Disputes & Recoveries" },
+  { path: "/seller/reviews", title: "Reviews & Ratings" },
 ];
 
 function getPageTitle(pathname) {

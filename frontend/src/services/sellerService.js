@@ -143,3 +143,13 @@ export const getSellerRecoveries = async (params = {}) => {
   });
   return response.data;
 };
+
+
+// Seller reviews
+export const getSellerReviews = async (params = {}) => {
+  const response = await axiosClient.get("/seller/reviews", {
+    params,
+  });
+
+  return response.data;
+};
