@@ -17,13 +17,13 @@ import VerifyOTP from "./pages/public/VerifyOTP";
 import AdminLogin from "./pages/public/AdminLogin";
 import AdminTwoFactor from "./pages/public/AdminTwoFactor";
 import NotFound from "./pages/public/NotFound";
-import CustomerWishlist from "./pages/customer/CustomerWishlist";
 
 // Customer Pages
 import Cart from "./pages/customer/Cart";
 import Profile from "./pages/customer/Profile";
 import CustomerOrders from "./pages/customer/CustomerOrders";
 import BecomeSeller from "./pages/customer/BecomeSeller";
+import CustomerWishlist from "./pages/customer/CustomerWishlist";
 
 // Seller Pages
 import SellerHome from "./pages/seller/SellerHome";
@@ -32,12 +32,13 @@ import SellerProducts from "./pages/seller/SellerProducts";
 import SellerProductForm from "./pages/seller/SellerProductForm";
 import SellerOrders from "./pages/seller/SellerOrders";
 import SellerStoreProfile from "./pages/seller/SellerStoreProfile";
-import SellerLayout from "./components/seller/SellerLayout";
 import SellerVerificationStatus from "./pages/seller/SellerVerificationStatus";
 import SellerPayouts from "./pages/seller/SellerPayouts";
 import SellerDisputes from "./pages/seller/SellerDisputes";
 import SellerReviews from "./pages/seller/SellerReviews";
-import CustomerWishlist from "./pages/customer/CustomerWishlist";
+
+// Layouts
+import SellerLayout from "./components/seller/SellerLayout";
 
 // Route Protection
 import AdminRoute from "./components/AdminRoute";
@@ -198,9 +199,17 @@ function App() {
 
         {/* SELLER APPLICATION STATUS */}
         <Route path="/seller/pending" element={<SellerPendingRoute />} />
+
         {/* Seller KYC: available to customer and seller applicants */}
-        <Route element={<ProtectedRoute allowedRoles={["customer", "seller"]} />} >
-          <Route path="/seller/verification-status" element={<SellerVerificationStatus />} />
+        <Route
+          element={
+            <ProtectedRoute allowedRoles={["customer", "seller"]} />
+          }
+        >
+          <Route
+            path="/seller/verification-status"
+            element={<SellerVerificationStatus />}
+          />
         </Route>
 
         {/* APPROVED SELLER WORKSPACE */}
@@ -213,9 +222,15 @@ function App() {
               <Route path="dashboard" element={<SellerDashboard />} />
               <Route path="products" element={<SellerProducts />} />
               <Route path="products/add" element={<SellerProductForm />} />
-              <Route path="products/edit/:id" element={<SellerProductForm />} />
+              <Route
+                path="products/edit/:id"
+                element={<SellerProductForm />}
+              />
               <Route path="orders" element={<SellerOrders />} />
-              <Route path="store-profile" element={<SellerStoreProfile />} />
+              <Route
+                path="store-profile"
+                element={<SellerStoreProfile />}
+              />
               <Route path="payouts" element={<SellerPayouts />} />
               <Route path="disputes" element={<SellerDisputes />} />
               <Route path="reviews" element={<SellerReviews />} />
@@ -223,13 +238,18 @@ function App() {
           </Route>
         </Route>
 
-
         {/* ADMIN WORKSPACE */}
         <Route element={<AdminRoute />}>
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
           <Route path="/admin/users" element={<AdminUsers />} />
-          <Route path="/admin/seller-applications" element={<AdminSellerApplications />} />
-          <Route path="/admin/product-moderation" element={<AdminProductModeration />} />
+          <Route
+            path="/admin/seller-applications"
+            element={<AdminSellerApplications />}
+          />
+          <Route
+            path="/admin/product-moderation"
+            element={<AdminProductModeration />}
+          />
           <Route path="/admin/catalog" element={<AdminCatalog />} />
           <Route path="/admin/disputes" element={<AdminDisputes />} />
           <Route path="/admin/payouts" element={<AdminPayouts />} />
@@ -237,7 +257,6 @@ function App() {
           <Route path="/admin/team" element={<AdminTeam />} />
           <Route path="/admin/audit-logs" element={<AdminAuditLogs />} />
         </Route>
-
 
         {/* NOT FOUND */}
         <Route path="*" element={<NotFound />} />
