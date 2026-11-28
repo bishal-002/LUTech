@@ -77,12 +77,18 @@ const customerOnly = async (req, res) => {
 // GET CUSTOMER PROFILE
 // ======================================================
 
+
 const getCustomerProfile = async (req, res) => {
   try {
     const user = await User.findOne({
       _id: req.user._id,
       role: "customer",
-    }).select(CUSTOMER_FIELDS);
+    })
+      .select(CUSTOMER_FIELDS)
+      .populate({
+        path: "wishlist.productId",
+        select: "name image price stockQuantity status",
+      });
 
     if (!user) {
       return res.status(404).json({
@@ -99,6 +105,7 @@ const getCustomerProfile = async (req, res) => {
     });
   }
 };
+
 
 // ======================================================
 // UPDATE CUSTOMER PROFILE

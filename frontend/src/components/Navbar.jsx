@@ -25,17 +25,6 @@ function Navbar() {
   }, [location.pathname]);
 
   const isCustomer = userInfo?.role === "customer";
-  const isSeller = userInfo?.role === "seller";
-  const isAdmin = userInfo?.role === "admin";
-
-  const isApprovedSeller =
-    isSeller && userInfo?.sellerStatus === "approved";
-
-  const isPendingSeller =
-    isSeller && userInfo?.sellerStatus === "pending";
-
-  const isRejectedSeller =
-    isSeller && userInfo?.sellerStatus === "rejected";
 
   useEffect(() => {
     setMenuOpen(false);
@@ -44,6 +33,7 @@ function Navbar() {
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("userInfo");
+
     setMenuOpen(false);
     navigate("/login", { replace: true });
   };
@@ -52,10 +42,12 @@ function Navbar() {
     location.pathname === path ||
     (path !== "/" && location.pathname.startsWith(`${path}/`));
 
+  // Public navigation
   const navItems = [
     { label: "Products", path: "/products" },
   ];
 
+  // Guest navigation
   if (!userInfo) {
     navItems.push(
       { label: "Login", path: "/login" },
@@ -63,51 +55,33 @@ function Navbar() {
     );
   }
 
+  // Customer navigation
   if (isCustomer) {
     navItems.push(
       { label: "My Orders", path: "/my-orders" },
+      { label: "Wishlist", path: "/wishlist" },
       { label: "Cart", path: "/cart" },
       { label: "Become a Seller", path: "/become-seller" },
       { label: "Profile", path: "/profile" }
     );
   }
 
-  if (isApprovedSeller) {
-    navItems.push(
-      { label: "Dashboard", path: "/seller/dashboard" },
-      { label: "My Products", path: "/seller/products" },
-      { label: "My Orders", path: "/seller/orders" },
-      { label: "Store Profile", path: "/seller/store-profile" }
-    );
-  }
-
-  if (isAdmin) {
-    navItems.push(
-      { label: "Dashboard", path: "/admin/dashboard" },
-      { label: "User Management", path: "/admin/users" },
-      { label: "Orders", path: "/admin/orders" }
-    );
-  }
-
-  const applicationStatus = isPendingSeller
-    ? "Application Pending"
-    : isRejectedSeller
-      ? "Application Rejected"
-      : null;
-
-  const statusStyle = isPendingSeller
-    ? "bg-[#F8EED7] text-[#925D12]"
-    : "bg-[#FCE9E5] text-[#A3422D]";
-
   const accountItems = [
     ...(isCustomer
-      ? [{ label: "Profile", onClick: () => navigate("/profile") }]
-      : []),
-    ...(isSeller
-      ? [{ label: "Store Profile", onClick: () => navigate("/seller/store-profile") }]
-      : []),
-    ...(isAdmin
-      ? [{ label: "Dashboard", onClick: () => navigate("/admin/dashboard") }]
+      ? [
+          {
+            label: "Profile",
+            onClick: () => navigate("/profile"),
+          },
+          {
+            label: "My Orders",
+            onClick: () => navigate("/my-orders"),
+          },
+          {
+            label: "Wishlist",
+            onClick: () => navigate("/wishlist"),
+          },
+        ]
       : []),
     { type: "divider" },
     {
@@ -126,6 +100,7 @@ function Navbar() {
       <span className="text-2xl font-extrabold tracking-tight text-[#1A2E26]">
         LU<span className="text-[#E07A5F]">Tech</span>
       </span>
+
       <span className="h-2 w-2 rounded-full bg-[#E07A5F]" />
     </Link>
   );
@@ -153,14 +128,6 @@ function Navbar() {
           endContent={
             userInfo ? (
               <div className="flex items-center gap-3">
-                {applicationStatus && (
-                  <span
-                    className={`rounded-full px-3 py-1.5 text-xs font-semibold ${statusStyle}`}
-                  >
-                    {applicationStatus}
-                  </span>
-                )}
-
                 <span className="max-w-32 truncate text-sm font-medium text-[#68766F]">
                   {userInfo.name || "Account"}
                 </span>
@@ -198,7 +165,11 @@ function Navbar() {
         <button
           type="button"
           onClick={() => setMenuOpen((previous) => !previous)}
-          aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-label={
+            menuOpen
+              ? "Close navigation menu"
+              : "Open navigation menu"
+          }
           aria-expanded={menuOpen}
           aria-controls="lutech-mobile-navigation"
           className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#E5E9E5] text-xl text-[#1A2E26] transition hover:bg-[#E5EDE7]"
@@ -226,20 +197,11 @@ function Navbar() {
                 <p className="truncate text-sm font-semibold text-[#1A2E26]">
                   {userInfo.name || "Welcome"}
                 </p>
+
                 <p className="text-xs capitalize text-[#68766F]">
                   {userInfo.role || "User"}
                 </p>
               </div>
-            </div>
-          )}
-
-          {applicationStatus && (
-            <div className="mb-3">
-              <span
-                className={`inline-flex rounded-full px-3 py-2 text-xs font-semibold ${statusStyle}`}
-              >
-                {applicationStatus}
-              </span>
             </div>
           )}
 
@@ -249,7 +211,9 @@ function Navbar() {
                 key={item.path}
                 to={item.path}
                 onClick={() => setMenuOpen(false)}
-                aria-current={isActive(item.path) ? "page" : undefined}
+                aria-current={
+                  isActive(item.path) ? "page" : undefined
+                }
                 className={`rounded-lg px-3 py-3 text-sm font-medium no-underline transition-colors ${
                   isActive(item.path)
                     ? "bg-[#E5EDE7] text-[#1A2E26]"

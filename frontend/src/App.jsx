@@ -17,6 +17,7 @@ import VerifyOTP from "./pages/public/VerifyOTP";
 import AdminLogin from "./pages/public/AdminLogin";
 import AdminTwoFactor from "./pages/public/AdminTwoFactor";
 import NotFound from "./pages/public/NotFound";
+import CustomerWishlist from "./pages/customer/CustomerWishlist";
 
 // Customer Pages
 import Cart from "./pages/customer/Cart";
@@ -36,6 +37,7 @@ import SellerVerificationStatus from "./pages/seller/SellerVerificationStatus";
 import SellerPayouts from "./pages/seller/SellerPayouts";
 import SellerDisputes from "./pages/seller/SellerDisputes";
 import SellerReviews from "./pages/seller/SellerReviews";
+import CustomerWishlist from "./pages/customer/CustomerWishlist";
 
 // Route Protection
 import AdminRoute from "./components/AdminRoute";
@@ -182,6 +184,7 @@ function App() {
             <Route path="/cart" element={<Cart />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/my-orders" element={<CustomerOrders />} />
+            <Route path="/wishlist" element={<CustomerWishlist />} />
             <Route path="/become-seller" element={<BecomeSeller />} />
           </Route>
         </Route>
