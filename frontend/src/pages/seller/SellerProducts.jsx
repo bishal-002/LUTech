@@ -1,7 +1,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { getMyProducts, deleteProduct } from "../../services/productService";
+import {
+  getMyProducts,
+  deleteProduct,
+  updateProduct,
+} from "../../services/productService";
 
 const money = (value) =>
   `৳${Number(value || 0).toLocaleString("en-BD")}`;
@@ -16,6 +20,8 @@ const getStock = (product) =>
     (total, variant) => total + Number(variant.stockQuantity || 0),
     0
   );
+
+const isOutOfStock = (product) => getStock(product) <= 0;
 
 const moderationStyles = {
   approved: "bg-green-100 text-green-700",
@@ -33,9 +39,11 @@ function StatusBadge({ status }) {
   }[status] || "Unknown";
 
   return (
-    <span className={`rounded-full px-3 py-1 text-[10px] font-bold ${
-      moderationStyles[status] || "bg-gray-100 text-gray-600"
-    }`}>
+    <span
+      className={`rounded-full px-3 py-1 text-[10px] font-bold ${
+        moderationStyles[status] || "bg-gray-100 text-gray-600"
+      }`}
+    >
       {label}
     </span>
   );
@@ -47,9 +55,18 @@ function SellerProducts() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [deletingId, setDeletingId] = useState("");
+  const [savingId, setSavingId] = useState("");
+
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [editingVariantIndex, setEditingVariantIndex] = useState(0);
+  const [editValues, setEditValues] = useState({
+    salePrice: "",
+    stockQuantity: "",
+  });
 
   const fetchProducts = useCallback(async () => {
     try {
@@ -64,7 +81,7 @@ function SellerProducts() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        "Unable to load your products."
+          "Unable to load your products."
       );
     } finally {
       setLoading(false);
@@ -84,26 +101,171 @@ function SellerProducts() {
         product.title?.toLowerCase().includes(term) ||
         product.mpn?.toLowerCase().includes(term);
 
-      const matchesStatus =
-        statusFilter === "all" ||
-        product.moderationStatus === statusFilter;
+      let matchesStatus = true;
+
+      if (statusFilter === "out_of_stock") {
+        matchesStatus = isOutOfStock(product);
+      } else if (statusFilter !== "all") {
+        matchesStatus =
+          product.moderationStatus === statusFilter;
+      }
 
       return matchesSearch && matchesStatus;
     });
   }, [products, search, statusFilter]);
 
-  const stats = useMemo(() => ({
-    total: products.length,
-    approved: products.filter(
-      (p) => p.moderationStatus === "approved"
-    ).length,
-    pending: products.filter(
-      (p) => p.moderationStatus === "pending_review"
-    ).length,
-    rejected: products.filter(
-      (p) => p.moderationStatus === "rejected"
-    ).length,
-  }), [products]);
+  const stats = useMemo(
+    () => ({
+      total: products.length,
+      approved: products.filter(
+        (p) => p.moderationStatus === "approved"
+      ).length,
+      pending: products.filter(
+        (p) => p.moderationStatus === "pending_review"
+      ).length,
+      rejected: products.filter(
+        (p) => p.moderationStatus === "rejected"
+      ).length,
+      outOfStock: products.filter(isOutOfStock).length,
+    }),
+    [products]
+  );
+
+  const openQuickEdit = (product) => {
+    if (!product.variants?.length) {
+      setError("This product has no editable variants.");
+      return;
+    }
+
+    const defaultIndex = Math.max(
+      0,
+      product.variants.findIndex((item) => item.isDefault)
+    );
+
+    const variant = product.variants[defaultIndex];
+
+    setEditingProduct(product);
+    setEditingVariantIndex(defaultIndex);
+    setEditValues({
+      salePrice: variant.salePrice ?? "",
+      stockQuantity: variant.stockQuantity ?? 0,
+    });
+    setError("");
+    setSuccess("");
+  };
+
+  const closeQuickEdit = () => {
+    if (savingId) return;
+
+    setEditingProduct(null);
+    setEditingVariantIndex(0);
+    setEditValues({
+      salePrice: "",
+      stockQuantity: "",
+    });
+  };
+
+  const handleVariantChange = (index) => {
+    const variant = editingProduct?.variants?.[index];
+
+    if (!variant) return;
+
+    setEditingVariantIndex(index);
+    setEditValues({
+      salePrice: variant.salePrice ?? "",
+      stockQuantity: variant.stockQuantity ?? 0,
+    });
+  };
+
+  const handleQuickSave = async (event) => {
+    event.preventDefault();
+
+    if (!editingProduct) return;
+
+    const variants = editingProduct.variants || [];
+    const selectedVariant = variants[editingVariantIndex];
+
+    if (!selectedVariant) {
+      setError("Please select a valid product variant.");
+      return;
+    }
+
+    const stockQuantity = Number(editValues.stockQuantity);
+    const salePrice =
+      editValues.salePrice === ""
+        ? null
+        : Number(editValues.salePrice);
+
+    if (
+      !Number.isInteger(stockQuantity) ||
+      stockQuantity < 0
+    ) {
+      setError("Stock quantity must be a non-negative whole number.");
+      return;
+    }
+
+    if (
+      salePrice !== null &&
+      (!Number.isFinite(salePrice) ||
+        salePrice <= 0 ||
+        salePrice >= Number(selectedVariant.regularPrice))
+    ) {
+      setError(
+        "Sale price must be greater than zero and lower than the regular price."
+      );
+      return;
+    }
+
+    const updatedVariants = variants.map((variant, index) =>
+      index === editingVariantIndex
+        ? {
+            ...variant,
+            salePrice,
+            stockQuantity,
+          }
+        : variant
+    );
+
+    try {
+      setSavingId(editingProduct._id);
+      setError("");
+      setSuccess("");
+
+      const response = await updateProduct(
+        editingProduct._id,
+        { variants: updatedVariants }
+      );
+
+      const savedProduct = response.product;
+
+      setProducts((previous) =>
+        previous.map((product) =>
+          product._id === editingProduct._id
+            ? {
+                ...product,
+                ...(savedProduct || {}),
+                brandId: product.brandId,
+                categoryId: product.categoryId,
+              }
+            : product
+        )
+      );
+
+      setSuccess(
+        `${editingProduct.title} inventory was updated successfully.`
+      );
+
+      closeQuickEdit();
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          err.response?.data?.errors?.join(" ") ||
+          "Unable to update product inventory."
+      );
+    } finally {
+      setSavingId("");
+    }
+  };
 
   const handleDelete = async (product) => {
     const confirmed = window.confirm(
@@ -114,15 +276,20 @@ function SellerProducts() {
 
     try {
       setDeletingId(product._id);
+      setError("");
+      setSuccess("");
+
       await deleteProduct(product._id);
 
       setProducts((previous) =>
         previous.filter((item) => item._id !== product._id)
       );
+
+      setSuccess("Product deleted successfully.");
     } catch (err) {
-      window.alert(
+      setError(
         err.response?.data?.message ||
-        "Unable to delete this product."
+          "Unable to delete this product."
       );
     } finally {
       setDeletingId("");
@@ -166,24 +333,53 @@ function SellerProducts() {
       </section>
 
       {error && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300/20 bg-red-950/30 p-4 text-sm text-red-200">
-          {error}
-          <button onClick={fetchProducts} className="font-bold underline">
-            Retry
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300/20 bg-red-950/30 p-4 text-sm text-red-200"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setError("")}
+            className="font-bold underline"
+          >
+            Dismiss
           </button>
         </div>
       )}
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {success && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300/20 bg-emerald-950/30 p-4 text-sm text-emerald-200"
+        >
+          <span>{success}</span>
+          <button
+            type="button"
+            onClick={() => setSuccess("")}
+            className="font-bold underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {[
           ["Total Products", stats.total],
           ["Approved", stats.approved],
           ["Pending Review", stats.pending],
           ["Rejected", stats.rejected],
+          ["Out of Stock", stats.outOfStock],
         ].map(([label, value]) => (
-          <div key={label} className="rounded-2xl border border-white/10 bg-[#153B3C] p-5">
+          <div
+            key={label}
+            className="rounded-2xl border border-white/10 bg-[#153B3C] p-5"
+          >
             <p className="text-xs text-[#A9C4BE]">{label}</p>
-            <p className="mt-2 text-3xl font-extrabold text-white">{value}</p>
+            <p className="mt-2 text-3xl font-extrabold text-white">
+              {value}
+            </p>
           </div>
         ))}
       </section>
@@ -191,7 +387,9 @@ function SellerProducts() {
       <section className="overflow-hidden rounded-2xl border border-[#E5E9E5] bg-white">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E9E5] p-4">
           <div>
-            <h2 className="font-bold text-[#20332B]">Product Catalog</h2>
+            <h2 className="font-bold text-[#20332B]">
+              Product Catalog
+            </h2>
             <p className="mt-1 text-xs text-[#89958D]">
               {filteredProducts.length} products shown
             </p>
@@ -211,8 +409,9 @@ function SellerProducts() {
               className="h-10 rounded-lg border border-[#DCE5DD] bg-white px-3 text-sm"
             >
               <option value="all">All statuses</option>
-              <option value="approved">Approved</option>
+              <option value="approved">Live / Approved</option>
               <option value="pending_review">Pending Review</option>
+              <option value="out_of_stock">Out of Stock</option>
               <option value="rejected">Rejected</option>
               <option value="suspended">Suspended</option>
             </select>
@@ -222,7 +421,9 @@ function SellerProducts() {
         {filteredProducts.length === 0 ? (
           <div className="px-5 py-16 text-center">
             <h3 className="font-bold text-[#20332B]">
-              {products.length ? "No matching products" : "No products yet"}
+              {products.length
+                ? "No matching products"
+                : "No products yet"}
             </h3>
             <p className="mt-2 text-sm text-[#89958D]">
               {products.length
@@ -240,7 +441,7 @@ function SellerProducts() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left">
+            <table className="w-full min-w-[900px] text-left">
               <thead className="bg-[#F4F6F4] text-[10px] uppercase tracking-wider text-[#89958D]">
                 <tr>
                   <th className="px-5 py-4">Product</th>
@@ -260,7 +461,10 @@ function SellerProducts() {
                   )?.url;
 
                   return (
-                    <tr key={product._id} className="hover:bg-[#F9FAF9]">
+                    <tr
+                      key={product._id}
+                      className="hover:bg-[#F9FAF9]"
+                    >
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
                           <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[#F0F3F0]">
@@ -285,15 +489,27 @@ function SellerProducts() {
 
                       <td className="px-4 py-4 text-xs text-[#68766F]">
                         <p>{product.brandId?.name || "—"}</p>
-                        <p className="mt-1">{product.categoryId?.name || "—"}</p>
+                        <p className="mt-1">
+                          {product.categoryId?.name || "—"}
+                        </p>
                       </td>
 
                       <td className="px-4 py-4 text-sm font-bold text-[#20332B]">
-                        {money(variant.salePrice ?? variant.regularPrice)}
+                        {money(
+                          variant.salePrice ?? variant.regularPrice
+                        )}
                       </td>
 
                       <td className="px-4 py-4 text-sm text-[#68766F]">
-                        {getStock(product)}
+                        <span
+                          className={
+                            getStock(product) <= 0
+                              ? "font-bold text-red-600"
+                              : "font-medium text-[#20332B]"
+                          }
+                        >
+                          {getStock(product)}
+                        </span>
                       </td>
 
                       <td className="px-4 py-4">
@@ -303,18 +519,34 @@ function SellerProducts() {
                       <td className="px-5 py-4">
                         <div className="flex justify-end gap-2">
                           <button
-                            onClick={() => navigate(`/seller/products/edit/${product._id}`)}
+                            type="button"
+                            onClick={() => openQuickEdit(product)}
+                            className="rounded-lg border border-[#B8D8CA] bg-[#EFF8F3] px-3 py-2 text-xs font-bold text-[#1D7055] hover:bg-[#DFF1E7]"
+                          >
+                            Quick Edit
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigate(
+                                `/seller/products/edit/${product._id}`
+                              )
+                            }
                             className="rounded-lg border border-[#DCE5DD] px-3 py-2 text-xs font-bold text-[#20332B] hover:bg-[#F4F6F4]"
                           >
                             Edit
                           </button>
 
                           <button
+                            type="button"
                             disabled={deletingId === product._id}
                             onClick={() => handleDelete(product)}
                             className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"
                           >
-                            {deletingId === product._id ? "Deleting..." : "Delete"}
+                            {deletingId === product._id
+                              ? "Deleting..."
+                              : "Delete"}
                           </button>
                         </div>
                       </td>
@@ -326,6 +558,148 @@ function SellerProducts() {
           </div>
         )}
       </section>
+
+      {editingProduct && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeQuickEdit();
+            }
+          }}
+        >
+          <form
+            onSubmit={handleQuickSave}
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-7"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#1D7055]">
+                  Inventory Quick Edit
+                </p>
+                <h2 className="mt-2 text-xl font-extrabold text-[#20332B]">
+                  Update product stock and price
+                </h2>
+                <p className="mt-1 text-sm text-[#89958D]">
+                  {editingProduct.title}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={closeQuickEdit}
+                disabled={Boolean(savingId)}
+                aria-label="Close quick edit"
+                className="rounded-lg px-3 py-1 text-xl text-[#68766F] hover:bg-[#F4F6F4]"
+              >
+                ×
+              </button>
+            </div>
+
+            {editingProduct.variants.length > 1 && (
+              <label className="mt-5 block">
+                <span className="mb-2 block text-xs font-bold text-[#20332B]">
+                  Product variant
+                </span>
+                <select
+                  value={editingVariantIndex}
+                  onChange={(e) =>
+                    handleVariantChange(Number(e.target.value))
+                  }
+                  className="w-full rounded-xl border border-[#DCE5DD] bg-white px-4 py-3 text-sm"
+                >
+                  {editingProduct.variants.map((item, index) => (
+                    <option key={`${item.sku}-${index}`} value={index}>
+                      {item.sku}
+                      {item.attributes &&
+                      Object.keys(item.attributes).length
+                        ? ` — ${Object.values(item.attributes).join(" / ")}`
+                        : ""}
+                      {item.isDefault ? " (Default)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <div className="mt-5 rounded-xl bg-[#F4F8F5] p-4">
+              <p className="text-xs text-[#68766F]">
+                Regular price
+              </p>
+              <p className="mt-1 text-lg font-bold text-[#20332B]">
+                {money(
+                  editingProduct.variants[editingVariantIndex]
+                    ?.regularPrice
+                )}
+              </p>
+            </div>
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <label>
+                <span className="mb-2 block text-xs font-bold text-[#20332B]">
+                  Sale price (৳)
+                </span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={editValues.salePrice}
+                  onChange={(e) =>
+                    setEditValues((previous) => ({
+                      ...previous,
+                      salePrice: e.target.value,
+                    }))
+                  }
+                  placeholder="Leave blank for no sale"
+                  className="w-full rounded-xl border border-[#DCE5DD] px-4 py-3 text-sm"
+                />
+                <span className="mt-1 block text-[10px] text-[#89958D]">
+                  Must be lower than regular price.
+                </span>
+              </label>
+
+              <label>
+                <span className="mb-2 block text-xs font-bold text-[#20332B]">
+                  Stock quantity
+                </span>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  value={editValues.stockQuantity}
+                  onChange={(e) =>
+                    setEditValues((previous) => ({
+                      ...previous,
+                      stockQuantity: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-xl border border-[#DCE5DD] px-4 py-3 text-sm"
+                />
+              </label>
+            </div>
+
+            <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={closeQuickEdit}
+                disabled={Boolean(savingId)}
+                className="rounded-xl border border-[#DCE5DD] px-5 py-3 text-sm font-bold text-[#68766F] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                disabled={Boolean(savingId)}
+                className="rounded-xl bg-[#1D7055] px-5 py-3 text-sm font-bold text-white hover:bg-[#165B44] disabled:opacity-60"
+              >
+                {savingId ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
