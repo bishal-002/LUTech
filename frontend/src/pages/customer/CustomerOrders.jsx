@@ -49,10 +49,9 @@ function StatusBadge({ status }) {
 
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-full border px-3 py-1.5 text-xs font-bold capitalize ${
-        STATUS_STYLES[normalizedStatus] ||
+      className={`inline-flex shrink-0 items-center rounded-full border px-3 py-1.5 text-xs font-bold capitalize ${STATUS_STYLES[normalizedStatus] ||
         "border-[#E5E9E5] bg-[#F4F6F4] text-[#68766F]"
-      }`}
+        }`}
     >
       <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-current" />
       {normalizedStatus}
@@ -117,30 +116,27 @@ function OrderTracking({ status }) {
               >
                 {index > 0 && (
                   <div
-                    className={`absolute right-1/2 top-3 h-0.5 w-full ${
-                      currentIndex >= index
+                    className={`absolute right-1/2 top-3 h-0.5 w-full ${currentIndex >= index
                         ? "bg-[#1A2E26]"
                         : "bg-[#DCE3DC]"
-                    }`}
+                      }`}
                   />
                 )}
 
                 <div
-                  className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 text-[10px] font-bold sm:h-7 sm:w-7 ${
-                    completed
+                  className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 text-[10px] font-bold sm:h-7 sm:w-7 ${completed
                       ? "border-[#1A2E26] bg-[#1A2E26] text-white"
                       : "border-[#C7D5CA] bg-white text-[#89958D]"
-                  }`}
+                    }`}
                 >
                   {completed ? "✓" : index + 1}
                 </div>
 
                 <span
-                  className={`mt-2 text-center text-[10px] capitalize sm:text-xs ${
-                    completed
+                  className={`mt-2 text-center text-[10px] capitalize sm:text-xs ${completed
                       ? "font-bold text-[#1A2E26]"
                       : "text-[#89958D]"
-                  }`}
+                    }`}
                 >
                   {step}
                 </span>
@@ -230,7 +226,7 @@ function CustomerOrders() {
 
       setError(
         err.response?.data?.message ||
-          "Unable to load your orders. Please try again."
+        "Unable to load your orders. Please try again."
       );
     } finally {
       setLoading(false);
@@ -487,8 +483,8 @@ function CustomerOrders() {
                           {order.sellerId?.role === "admin"
                             ? "LUTech Admin"
                             : order.sellerId?.storeName ||
-                              order.sellerId?.name ||
-                              "Seller information unavailable"}
+                            order.sellerId?.name ||
+                            "Seller information unavailable"}
                         </p>
                       </div>
 
@@ -541,14 +537,19 @@ function CustomerOrders() {
                           fill="none"
                           stroke="currentColor"
                           strokeWidth="2"
-                          className={`h-4 w-4 transition-transform ${
-                            isExpanded ? "rotate-180" : ""
-                          }`}
+                          className={`h-4 w-4 transition-transform ${isExpanded ? "rotate-180" : ""
+                            }`}
                           aria-hidden="true"
                         >
                           <path d="m6 9 6 6 6-6" />
                         </svg>
                       </button>
+                      <Link
+                        to={`/account/orders/${order._id}`}
+                        className="inline-flex shrink-0 items-center justify-center rounded-lg bg-[#1A2E26] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#294438]"
+                      >
+                        Full Details
+                      </Link>
                     </div>
 
                     {/* Expanded Order Details */}

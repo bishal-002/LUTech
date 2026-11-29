@@ -28,6 +28,8 @@ import CustomerAccountDashboard from "./pages/customer/CustomerAccountDashboard"
 import CustomerAddressBook from "./pages/customer/CustomerAddressBook";
 import CustomerMyGear from "./pages/customer/CustomerMyGear";
 import Checkout from "./pages/customer/Checkout";
+import CustomerOrderDetails from "./pages/customer/CustomerOrderDetails";
+import OrderConfirmation from "./pages/customer/OrderConfirmation";
 
 // Seller Pages
 import SellerHome from "./pages/seller/SellerHome";
@@ -195,6 +197,8 @@ function App() {
             <Route path="/account/addresses" element={<CustomerAddressBook />} />
             <Route path="/account/my-gear" element={<CustomerMyGear />} />
             <Route path="/checkout" element={<Checkout />} />
+            <Route path="/account/orders/:orderId" element={<CustomerOrderDetails />} />
+            <Route path="/order-confirmation" element={<OrderConfirmation />} />
           </Route>
         </Route>
 

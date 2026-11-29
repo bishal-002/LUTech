@@ -53,7 +53,10 @@ function Checkout() {
   const [submitting, setSubmitting] = useState(false);
 
   const [error, setError] = useState("");
-  const [orderResult, setOrderResult] = useState(null);
+
+  // ======================================================
+  // LOAD CART AND CUSTOMER PROFILE
+  // ======================================================
 
   const loadCheckoutData = useCallback(async () => {
     setLoading(true);
@@ -87,13 +90,11 @@ function Checkout() {
             ? variant.salePrice ?? variant.regularPrice
             : product.price ?? 0;
 
-          const mainImage = getMainImage(product);
-
           return {
             cartItemId: cartItem._id,
             productId: product._id,
             name: product.name || product.title || "Product",
-            image: mainImage,
+            image: getMainImage(product),
             price: Number(price) || 0,
             quantity: Number(cartItem.quantity) || 1,
             variantLabel: variant?.attributes
@@ -141,6 +142,10 @@ function Checkout() {
     loadCheckoutData();
   }, [loadCheckoutData]);
 
+  // ======================================================
+  // PRICE CALCULATIONS
+  // ======================================================
+
   const subtotal = useMemo(
     () =>
       cartItems.reduce(
@@ -159,6 +164,10 @@ function Checkout() {
       ),
     [cartItems]
   );
+
+  // ======================================================
+  // SAVED ADDRESS SELECTION
+  // ======================================================
 
   const handleAddressChange = (value) => {
     setSelectedAddress(value);
@@ -179,6 +188,10 @@ function Checkout() {
     setShippingPhone(address.recipientPhone || "");
     setShippingAddress(formatAddress(address));
   };
+
+  // ======================================================
+  // PLACE ORDER
+  // ======================================================
 
   const handlePlaceOrder = async (event) => {
     event.preventDefault();
@@ -234,14 +247,42 @@ function Checkout() {
         }
       );
 
-      setOrderResult(response.data);
-      setCartItems([]);
+      // The backend returns:
+      // {
+      //   message,
+      //   paymentMethod,
+      //   count,
+      //   orders: [...]
+      // }
+
+      if (
+        !response.data ||
+        !Array.isArray(response.data.orders) ||
+        response.data.orders.length === 0
+      ) {
+        throw new Error(
+          "The server did not return valid order confirmation details. Please check My Orders before trying again."
+        );
+      }
+
+      // Navigate to the dedicated confirmation page.
+      // Supports multiple orders created for different sellers.
+      navigate("/order-confirmation", {
+        replace: true,
+        state: {
+          checkoutResult: response.data,
+        },
+      });
     } catch (requestError) {
       setError(getErrorMessage(requestError));
     } finally {
       setSubmitting(false);
     }
   };
+
+  // ======================================================
+  // LOADING SCREEN
+  // ======================================================
 
   if (loading) {
     return (
@@ -261,102 +302,31 @@ function Checkout() {
     );
   }
 
-  if (orderResult) {
-    return (
-      <div className="min-h-screen bg-[#F4F6F4]">
-        <Navbar />
-
-        <main className="mx-auto max-w-3xl px-4 py-12 sm:py-20">
-          <section className="rounded-2xl border border-[#E5E9E5] bg-white p-6 text-center shadow-sm sm:p-10">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-3xl text-emerald-700">
-              ✓
-            </div>
-
-            <p className="mt-6 text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">
-              Order confirmed
-            </p>
-
-            <h1 className="mt-2 text-3xl font-extrabold text-[#1A2E26]">
-              Thank you for your order!
-            </h1>
-
-            <p className="mt-3 text-sm leading-6 text-[#68766F]">
-              Your Cash on Delivery order has been submitted
-              successfully. You will pay when your order is delivered.
-            </p>
-
-            <div className="mt-8 rounded-xl bg-[#F4F6F4] p-5 text-left">
-              <p className="text-sm font-bold text-[#20332B]">
-                Order information
-              </p>
-
-              <p className="mt-2 text-sm text-[#68766F]">
-                Orders created: {orderResult.count || 0}
-              </p>
-
-              {orderResult.orders?.map((order) => (
-                <div
-                  key={order._id}
-                  className="mt-3 border-t border-[#DCE5DE] pt-3"
-                >
-                  <p className="break-all text-xs text-[#68766F]">
-                    Order ID
-                  </p>
-
-                  <p className="mt-1 break-all text-sm font-bold text-[#1A2E26]">
-                    {order._id}
-                  </p>
-
-                  <p className="mt-2 text-sm text-[#68766F]">
-                    Total: {formatPrice(order.totalAmount)}
-                  </p>
-
-                  <p className="mt-1 text-sm text-[#68766F]">
-                    Payment: Cash on Delivery
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-              <button
-                type="button"
-                onClick={() => navigate("/my-orders")}
-                className="rounded-lg bg-[#1A2E26] px-6 py-3 text-sm font-bold text-white hover:bg-[#294438]"
-              >
-                View My Orders
-              </button>
-
-              <Link
-                to="/products"
-                className="rounded-lg border border-[#DCE5DE] px-6 py-3 text-sm font-bold text-[#1A2E26] no-underline hover:bg-[#F4F6F4]"
-              >
-                Continue Shopping
-              </Link>
-            </div>
-          </section>
-        </main>
-
-        <Footer />
-      </div>
-    );
-  }
+  // ======================================================
+  // CHECKOUT PAGE
+  // ======================================================
 
   return (
     <div className="min-h-screen bg-[#F4F6F4]">
       <Navbar />
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        {/* PAGE HEADING */}
+
         <div className="mb-8">
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#89958D]">
             <Link to="/" className="hover:text-[#1A2E26]">
               Home
             </Link>
+
             <span>/</span>
+
             <Link to="/cart" className="hover:text-[#1A2E26]">
               Shopping Cart
             </Link>
+
             <span>/</span>
+
             <span className="font-semibold text-[#1A2E26]">
               Checkout
             </span>
@@ -375,6 +345,8 @@ function Checkout() {
           </p>
         </div>
 
+        {/* ERROR MESSAGE */}
+
         {error && (
           <div
             role="alert"
@@ -383,6 +355,8 @@ function Checkout() {
             {error}
           </div>
         )}
+
+        {/* EMPTY CART */}
 
         {cartItems.length === 0 ? (
           <section className="rounded-2xl border border-dashed border-[#C7D5CA] bg-white px-5 py-16 text-center">
@@ -404,7 +378,11 @@ function Checkout() {
         ) : (
           <form onSubmit={handlePlaceOrder}>
             <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_380px]">
+
+              {/* LEFT COLUMN */}
+
               <div className="space-y-6">
+
                 {/* DELIVERY ADDRESS */}
 
                 <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 sm:p-7">
@@ -454,6 +432,9 @@ function Checkout() {
                   )}
 
                   <div className="grid gap-4 sm:grid-cols-2">
+
+                    {/* RECIPIENT NAME */}
+
                     <div className="sm:col-span-2">
                       <label
                         htmlFor="shippingName"
@@ -477,6 +458,8 @@ function Checkout() {
                       />
                     </div>
 
+                    {/* PHONE NUMBER */}
+
                     <div className="sm:col-span-2">
                       <label
                         htmlFor="shippingPhone"
@@ -499,6 +482,8 @@ function Checkout() {
                         className="w-full rounded-lg border border-[#DCE5DE] bg-[#F9FAF9] px-3 py-3 text-sm outline-none focus:border-[#1A2E26] disabled:opacity-60"
                       />
                     </div>
+
+                    {/* DELIVERY ADDRESS */}
 
                     <div className="sm:col-span-2">
                       <label
@@ -623,7 +608,7 @@ function Checkout() {
                 </section>
               </div>
 
-              {/* ORDER SUMMARY */}
+              {/* RIGHT COLUMN: ORDER SUMMARY */}
 
               <aside className="overflow-hidden rounded-2xl border border-[#E5E9E5] bg-white lg:sticky lg:top-6">
                 <div className="bg-[#1A2E26] px-5 py-5 text-white">
@@ -637,19 +622,28 @@ function Checkout() {
                 </div>
 
                 <div className="space-y-4 p-5">
+
+                  {/* SUBTOTAL */}
+
                   <div className="flex justify-between gap-3 text-sm text-[#68766F]">
                     <span>Products ({totalQuantity} items)</span>
+
                     <span className="font-semibold text-[#20332B]">
                       {formatPrice(subtotal)}
                     </span>
                   </div>
 
+                  {/* SHIPPING */}
+
                   <div className="flex justify-between gap-3 text-sm text-[#68766F]">
                     <span>Shipping</span>
+
                     <span className="text-xs text-[#89958D]">
                       Not included
                     </span>
                   </div>
+
+                  {/* ESTIMATED TOTAL */}
 
                   <div className="border-t border-[#E5E9E5] pt-4">
                     <div className="flex items-center justify-between gap-3">
@@ -669,6 +663,8 @@ function Checkout() {
                       not included in this estimate.
                     </p>
                   </div>
+
+                  {/* PLACE ORDER */}
 
                   <button
                     type="submit"
