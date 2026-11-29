@@ -6,7 +6,30 @@ import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 
 import axiosClient from "../../api/axiosClient";
-import { getCustomerProfile } from "../../services/userService";
+import {
+  getCustomerProfile,
+  updateCustomerProfile,
+} from "../../services/userService";
+
+const EMPTY_ADDRESS = {
+  label: "Home",
+  recipientName: "",
+  recipientPhone: "",
+  division: "",
+  district: "",
+  area: "",
+  streetAddress: "",
+  postalCode: "",
+  isDefaultShipping: false,
+  isDefaultBilling: false,
+};
+
+const ADDRESS_LABELS = [
+  "Home",
+  "Office",
+  "Campus / Hostel",
+  "Other",
+];
 
 const formatPrice = (value) =>
   `৳${Number(value || 0).toLocaleString("en-BD", {
@@ -17,6 +40,19 @@ const getErrorMessage = (error) =>
   error?.response?.data?.message ||
   error?.message ||
   "Something went wrong. Please try again.";
+
+const normalizePhone = (phone) => {
+  const value = String(phone || "").replace(/[\s-]/g, "");
+
+  if (value.startsWith("01")) {
+    return `+880${value.slice(1)}`;
+  }
+
+  return value;
+};
+
+const isValidBdPhone = (phone) =>
+  /^(?:\+8801|01)[3-9]\d{8}$/.test(phone);
 
 const formatAddress = (address) =>
   [
@@ -37,22 +73,25 @@ const getMainImage = (product) => {
   return mainImage?.url || product?.image || "";
 };
 
+const inputClass =
+  "w-full rounded-lg border border-[#DCE5DE] bg-[#F9FAF9] px-3 py-3 text-sm text-[#20332B] outline-none transition focus:border-[#1A2E26] disabled:opacity-60";
+
 function Checkout() {
   const navigate = useNavigate();
 
   const [cartItems, setCartItems] = useState([]);
   const [addresses, setAddresses] = useState([]);
+  const [customerMetrics, setCustomerMetrics] = useState({});
 
   const [selectedAddress, setSelectedAddress] = useState("manual");
+  const [addressForm, setAddressForm] = useState(EMPTY_ADDRESS);
 
-  const [shippingName, setShippingName] = useState("");
-  const [shippingPhone, setShippingPhone] = useState("");
-  const [shippingAddress, setShippingAddress] = useState("");
-
+  const [saveAddress, setSaveAddress] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
   const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   // ======================================================
   // LOAD CART AND CUSTOMER PROFILE
@@ -112,24 +151,30 @@ function Checkout() {
 
       setCartItems(formattedItems);
       setAddresses(savedAddresses);
+      setCustomerMetrics(user.customerMetrics || {});
 
       const defaultAddress =
-        savedAddresses.find(
-          (address) => address.isDefaultShipping
-        ) || savedAddresses[0];
+        savedAddresses.find((item) => item.isDefaultShipping) ||
+        savedAddresses[0];
 
       if (defaultAddress) {
         const addressIndex = savedAddresses.indexOf(defaultAddress);
 
         setSelectedAddress(String(addressIndex));
-        setShippingName(defaultAddress.recipientName || "");
-        setShippingPhone(defaultAddress.recipientPhone || "");
-        setShippingAddress(formatAddress(defaultAddress));
+        setAddressForm({
+          ...EMPTY_ADDRESS,
+          ...defaultAddress,
+        });
       } else {
         setSelectedAddress("manual");
-        setShippingName(user.name || "");
-        setShippingPhone(user.phone || "");
-        setShippingAddress("");
+
+        setAddressForm({
+          ...EMPTY_ADDRESS,
+          recipientName: user.name || "",
+          recipientPhone: user.phone || "",
+          isDefaultShipping: true,
+          isDefaultBilling: true,
+        });
       }
     } catch (requestError) {
       setError(getErrorMessage(requestError));
@@ -149,8 +194,7 @@ function Checkout() {
   const subtotal = useMemo(
     () =>
       cartItems.reduce(
-        (total, item) =>
-          total + item.price * item.quantity,
+        (total, item) => total + item.price * item.quantity,
         0
       ),
     [cartItems]
@@ -166,27 +210,154 @@ function Checkout() {
   );
 
   // ======================================================
-  // SAVED ADDRESS SELECTION
+  // ADDRESS FORM
   // ======================================================
 
-  const handleAddressChange = (value) => {
-    setSelectedAddress(value);
+  const updateAddressField = (field, value) => {
+    setAddressForm((current) => ({
+      ...current,
+      [field]: value,
+    }));
+
     setError("");
+    setSuccessMessage("");
+  };
 
-    if (value === "manual") {
-      setShippingName("");
-      setShippingPhone("");
-      setShippingAddress("");
-      return;
-    }
-
-    const address = addresses[Number(value)];
+  const selectSavedAddress = (index) => {
+    const address = addresses[index];
 
     if (!address) return;
 
-    setShippingName(address.recipientName || "");
-    setShippingPhone(address.recipientPhone || "");
-    setShippingAddress(formatAddress(address));
+    setSelectedAddress(String(index));
+
+    setAddressForm({
+      ...EMPTY_ADDRESS,
+      ...address,
+    });
+
+    setSaveAddress(false);
+    setError("");
+    setSuccessMessage("");
+  };
+
+  const selectNewAddress = () => {
+    setSelectedAddress("manual");
+
+    setAddressForm({
+      ...EMPTY_ADDRESS,
+      recipientName: addressForm.recipientName || "",
+      recipientPhone: addressForm.recipientPhone || "",
+      isDefaultShipping: addresses.length === 0,
+      isDefaultBilling: addresses.length === 0,
+    });
+
+    setSaveAddress(false);
+    setError("");
+    setSuccessMessage("");
+  };
+
+  const validateAddress = () => {
+    if (!addressForm.recipientName.trim()) {
+      return "Enter the recipient's full name.";
+    }
+
+    if (addressForm.recipientName.trim().length > 80) {
+      return "Recipient name cannot exceed 80 characters.";
+    }
+
+    if (!addressForm.recipientPhone.trim()) {
+      return "Enter a delivery phone number.";
+    }
+
+    if (!isValidBdPhone(normalizePhone(addressForm.recipientPhone))) {
+      return "Enter a valid Bangladesh mobile number.";
+    }
+
+    if (!addressForm.division.trim()) {
+      return "Enter your division.";
+    }
+
+    if (!addressForm.district.trim()) {
+      return "Enter your district.";
+    }
+
+    if (!addressForm.area.trim()) {
+      return "Enter your area.";
+    }
+
+    if (!addressForm.streetAddress.trim()) {
+      return "Enter your house, road or street address.";
+    }
+
+    if (addressForm.streetAddress.trim().length > 200) {
+      return "Street address cannot exceed 200 characters.";
+    }
+
+    if (!ADDRESS_LABELS.includes(addressForm.label)) {
+      return "Select a valid address label.";
+    }
+
+    return "";
+  };
+
+  // ======================================================
+  // SAVE NEW ADDRESS TO CUSTOMER PROFILE
+  // ======================================================
+
+  const saveNewAddressToProfile = async () => {
+    if (addresses.length >= 5) {
+      throw new Error("You can save a maximum of 5 addresses.");
+    }
+
+    const normalizedAddress = {
+      ...addressForm,
+      label: addressForm.label || "Home",
+      recipientName: addressForm.recipientName.trim(),
+      recipientPhone: normalizePhone(addressForm.recipientPhone),
+      division: addressForm.division.trim(),
+      district: addressForm.district.trim(),
+      area: addressForm.area.trim(),
+      streetAddress: addressForm.streetAddress.trim(),
+      postalCode: addressForm.postalCode.trim(),
+      isDefaultShipping:
+        addresses.length === 0 ||
+        Boolean(addressForm.isDefaultShipping),
+      isDefaultBilling:
+        addresses.length === 0 ||
+        Boolean(addressForm.isDefaultBilling),
+    };
+
+    const nextAddresses = [
+      ...addresses,
+      normalizedAddress,
+    ];
+
+    const response = await updateCustomerProfile({
+      addresses: nextAddresses,
+    });
+
+    const updatedAddresses = response.user?.addresses;
+
+    if (!Array.isArray(updatedAddresses)) {
+      throw new Error(
+        "The server did not return the updated address book."
+      );
+    }
+
+    setAddresses(updatedAddresses);
+
+    const savedIndex = updatedAddresses.length - 1;
+
+    setSelectedAddress(String(savedIndex));
+
+    if (updatedAddresses[savedIndex]) {
+      setAddressForm({
+        ...EMPTY_ADDRESS,
+        ...updatedAddresses[savedIndex],
+      });
+    }
+
+    return updatedAddresses[savedIndex] || normalizedAddress;
   };
 
   // ======================================================
@@ -199,61 +370,44 @@ function Checkout() {
     if (submitting) return;
 
     setError("");
+    setSuccessMessage("");
 
     if (cartItems.length === 0) {
       setError("Your cart is empty.");
       return;
     }
 
-    if (!shippingName.trim()) {
-      setError("Enter the recipient's full name.");
+    const addressError = validateAddress();
+
+    if (addressError) {
+      setError(addressError);
       return;
     }
 
-    if (!shippingPhone.trim()) {
-      setError("Enter a delivery phone number.");
-      return;
-    }
+    const completeAddress = formatAddress(addressForm);
 
-    if (!shippingAddress.trim()) {
-      setError("Enter your complete delivery address.");
-      return;
-    }
-
-    if (shippingName.trim().length > 100) {
-      setError("The recipient name cannot exceed 100 characters.");
-      return;
-    }
-
-    if (shippingPhone.trim().length > 20) {
-      setError("The phone number cannot exceed 20 characters.");
-      return;
-    }
-
-    if (shippingAddress.trim().length > 500) {
-      setError("The delivery address cannot exceed 500 characters.");
+    if (!completeAddress || completeAddress.length > 500) {
+      setError(
+        "Your complete delivery address must not exceed 500 characters."
+      );
       return;
     }
 
     try {
       setSubmitting(true);
 
+      if (saveAddress && selectedAddress === "manual") {
+        await saveNewAddressToProfile();
+      }
+
       const response = await axiosClient.post(
         "/orders/checkout",
         {
-          shippingName: shippingName.trim(),
-          shippingPhone: shippingPhone.trim(),
-          shippingAddress: shippingAddress.trim(),
+          shippingName: addressForm.recipientName.trim(),
+          shippingPhone: normalizePhone(addressForm.recipientPhone),
+          shippingAddress: completeAddress,
         }
       );
-
-      // The backend returns:
-      // {
-      //   message,
-      //   paymentMethod,
-      //   count,
-      //   orders: [...]
-      // }
 
       if (
         !response.data ||
@@ -265,8 +419,6 @@ function Checkout() {
         );
       }
 
-      // Navigate to the dedicated confirmation page.
-      // Supports multiple orders created for different sellers.
       navigate("/order-confirmation", {
         replace: true,
         state: {
@@ -311,8 +463,6 @@ function Checkout() {
       <Navbar />
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        {/* PAGE HEADING */}
-
         <div className="mb-8">
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#89958D]">
             <Link to="/" className="hover:text-[#1A2E26]">
@@ -345,8 +495,6 @@ function Checkout() {
           </p>
         </div>
 
-        {/* ERROR MESSAGE */}
-
         {error && (
           <div
             role="alert"
@@ -356,7 +504,14 @@ function Checkout() {
           </div>
         )}
 
-        {/* EMPTY CART */}
+        {successMessage && (
+          <div
+            role="status"
+            className="mb-6 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800"
+          >
+            {successMessage}
+          </div>
+        )}
 
         {cartItems.length === 0 ? (
           <section className="rounded-2xl border border-dashed border-[#C7D5CA] bg-white px-5 py-16 text-center">
@@ -378,11 +533,7 @@ function Checkout() {
         ) : (
           <form onSubmit={handlePlaceOrder}>
             <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_380px]">
-
-              {/* LEFT COLUMN */}
-
               <div className="space-y-6">
-
                 {/* DELIVERY ADDRESS */}
 
                 <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 sm:p-7">
@@ -392,125 +543,343 @@ function Checkout() {
                     </h2>
 
                     <p className="mt-1 text-sm text-[#68766F]">
-                      Where should we deliver your order?
+                      Select a saved address or enter a new delivery address.
                     </p>
                   </div>
 
                   {addresses.length > 0 && (
-                    <div className="mb-5">
-                      <label
-                        htmlFor="savedAddress"
-                        className="mb-2 block text-xs font-semibold text-[#20332B]"
-                      >
-                        Choose a saved address
-                      </label>
+                    <div className="mb-6">
+                      <div className="mb-3 flex items-center justify-between gap-3">
+                        <h3 className="text-sm font-bold text-[#20332B]">
+                          Your saved addresses
+                        </h3>
 
-                      <select
-                        id="savedAddress"
-                        value={selectedAddress}
-                        onChange={(event) =>
-                          handleAddressChange(event.target.value)
-                        }
-                        disabled={submitting}
-                        className="w-full rounded-lg border border-[#DCE5DE] bg-[#F9FAF9] px-3 py-3 text-sm outline-none focus:border-[#1A2E26]"
-                      >
-                        {addresses.map((address, index) => (
-                          <option key={index} value={String(index)}>
-                            {address.label || "Saved address"} —{" "}
-                            {address.district || address.area || "Address"}
-                            {address.isDefaultShipping
-                              ? " (Default)"
-                              : ""}
-                          </option>
-                        ))}
+                        <span className="text-xs text-[#89958D]">
+                          {addresses.length}/5 saved
+                        </span>
+                      </div>
 
-                        <option value="manual">
-                          Enter a different address
-                        </option>
-                      </select>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {addresses.map((address, index) => {
+                          const selected =
+                            selectedAddress === String(index);
+
+                          return (
+                            <button
+                              key={address._id || index}
+                              type="button"
+                              onClick={() => selectSavedAddress(index)}
+                              disabled={submitting}
+                              className={`rounded-xl border p-4 text-left transition ${
+                                selected
+                                  ? "border-[#1A2E26] bg-[#F1F6F1] ring-2 ring-[#1A2E26]/10"
+                                  : "border-[#E5E9E5] bg-white hover:border-[#A9BCAF]"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-bold text-[#20332B]">
+                                  {address.label || "Saved address"}
+                                </span>
+
+                                <span
+                                  className={`h-4 w-4 rounded-full border ${
+                                    selected
+                                      ? "border-[#1A2E26] bg-[#1A2E26] ring-2 ring-white"
+                                      : "border-[#B8C4BB]"
+                                  }`}
+                                />
+                              </div>
+
+                              <p className="mt-2 text-xs font-semibold text-[#20332B]">
+                                {address.recipientName}
+                              </p>
+
+                              <p className="mt-1 text-xs text-[#68766F]">
+                                {address.recipientPhone}
+                              </p>
+
+                              <p className="mt-2 line-clamp-2 text-xs leading-5 text-[#68766F]">
+                                {formatAddress(address)}
+                              </p>
+
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                {address.isDefaultShipping && (
+                                  <span className="rounded-full bg-[#DDEBE0] px-2 py-1 text-[10px] font-bold text-[#1A2E26]">
+                                    Default shipping
+                                  </span>
+                                )}
+
+                                {address.isDefaultBilling && (
+                                  <span className="rounded-full bg-[#E9EEF5] px-2 py-1 text-[10px] font-bold text-[#40536C]">
+                                    Default billing
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
 
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={selectNewAddress}
+                    disabled={submitting}
+                    className={`w-full rounded-xl border border-dashed p-4 text-left text-sm font-bold transition ${
+                      selectedAddress === "manual"
+                        ? "border-[#1A2E26] bg-[#F1F6F1] text-[#1A2E26]"
+                        : "border-[#C7D5CA] text-[#68766F] hover:border-[#1A2E26]"
+                    }`}
+                  >
+                    + Enter a new delivery address
+                  </button>
 
-                    {/* RECIPIENT NAME */}
+                  <div className="mt-6">
+                    <div className="mb-4">
+                      <h3 className="text-sm font-bold text-[#20332B]">
+                        Delivery information
+                      </h3>
 
-                    <div className="sm:col-span-2">
-                      <label
-                        htmlFor="shippingName"
-                        className="mb-2 block text-xs font-semibold text-[#20332B]"
-                      >
-                        Recipient's Full Name *
-                      </label>
-
-                      <input
-                        id="shippingName"
-                        type="text"
-                        value={shippingName}
-                        onChange={(event) =>
-                          setShippingName(event.target.value)
-                        }
-                        maxLength={100}
-                        required
-                        disabled={submitting}
-                        placeholder="Enter recipient's name"
-                        className="w-full rounded-lg border border-[#DCE5DE] bg-[#F9FAF9] px-3 py-3 text-sm outline-none focus:border-[#1A2E26] disabled:opacity-60"
-                      />
-                    </div>
-
-                    {/* PHONE NUMBER */}
-
-                    <div className="sm:col-span-2">
-                      <label
-                        htmlFor="shippingPhone"
-                        className="mb-2 block text-xs font-semibold text-[#20332B]"
-                      >
-                        Contact Phone Number *
-                      </label>
-
-                      <input
-                        id="shippingPhone"
-                        type="tel"
-                        value={shippingPhone}
-                        onChange={(event) =>
-                          setShippingPhone(event.target.value)
-                        }
-                        maxLength={20}
-                        required
-                        disabled={submitting}
-                        placeholder="01XXXXXXXXX"
-                        className="w-full rounded-lg border border-[#DCE5DE] bg-[#F9FAF9] px-3 py-3 text-sm outline-none focus:border-[#1A2E26] disabled:opacity-60"
-                      />
-                    </div>
-
-                    {/* DELIVERY ADDRESS */}
-
-                    <div className="sm:col-span-2">
-                      <label
-                        htmlFor="shippingAddress"
-                        className="mb-2 block text-xs font-semibold text-[#20332B]"
-                      >
-                        Complete Delivery Address *
-                      </label>
-
-                      <textarea
-                        id="shippingAddress"
-                        value={shippingAddress}
-                        onChange={(event) =>
-                          setShippingAddress(event.target.value)
-                        }
-                        rows={4}
-                        maxLength={500}
-                        required
-                        disabled={submitting}
-                        placeholder="House, road, area, district, division and postal code"
-                        className="w-full resize-y rounded-lg border border-[#DCE5DE] bg-[#F9FAF9] px-3 py-3 text-sm outline-none focus:border-[#1A2E26] disabled:opacity-60"
-                      />
-
-                      <p className="mt-1 text-right text-[11px] text-[#89958D]">
-                        {shippingAddress.length}/500
+                      <p className="mt-1 text-xs text-[#89958D]">
+                        These details will be sent with your order.
                       </p>
                     </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="addressLabel"
+                          className="mb-2 block text-xs font-semibold text-[#20332B]"
+                        >
+                          Address label
+                        </label>
+
+                        <select
+                          id="addressLabel"
+                          value={addressForm.label}
+                          onChange={(event) =>
+                            updateAddressField("label", event.target.value)
+                          }
+                          disabled={submitting}
+                          className={inputClass}
+                        >
+                          {ADDRESS_LABELS.map((label) => (
+                            <option key={label} value={label}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="shippingName"
+                          className="mb-2 block text-xs font-semibold text-[#20332B]"
+                        >
+                          Recipient's full name *
+                        </label>
+
+                        <input
+                          id="shippingName"
+                          type="text"
+                          value={addressForm.recipientName}
+                          onChange={(event) =>
+                            updateAddressField(
+                              "recipientName",
+                              event.target.value
+                            )
+                          }
+                          maxLength={80}
+                          required
+                          disabled={submitting}
+                          placeholder="Recipient's name"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="shippingPhone"
+                          className="mb-2 block text-xs font-semibold text-[#20332B]"
+                        >
+                          Contact phone number *
+                        </label>
+
+                        <input
+                          id="shippingPhone"
+                          type="tel"
+                          value={addressForm.recipientPhone}
+                          onChange={(event) =>
+                            updateAddressField(
+                              "recipientPhone",
+                              event.target.value
+                            )
+                          }
+                          maxLength={20}
+                          required
+                          disabled={submitting}
+                          placeholder="01XXXXXXXXX"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="division"
+                          className="mb-2 block text-xs font-semibold text-[#20332B]"
+                        >
+                          Division *
+                        </label>
+
+                        <input
+                          id="division"
+                          type="text"
+                          value={addressForm.division}
+                          onChange={(event) =>
+                            updateAddressField("division", event.target.value)
+                          }
+                          required
+                          disabled={submitting}
+                          placeholder="Enter division"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="district"
+                          className="mb-2 block text-xs font-semibold text-[#20332B]"
+                        >
+                          District *
+                        </label>
+
+                        <input
+                          id="district"
+                          type="text"
+                          value={addressForm.district}
+                          onChange={(event) =>
+                            updateAddressField("district", event.target.value)
+                          }
+                          required
+                          disabled={submitting}
+                          placeholder="Enter district"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="area"
+                          className="mb-2 block text-xs font-semibold text-[#20332B]"
+                        >
+                          Area *
+                        </label>
+
+                        <input
+                          id="area"
+                          type="text"
+                          value={addressForm.area}
+                          onChange={(event) =>
+                            updateAddressField("area", event.target.value)
+                          }
+                          required
+                          disabled={submitting}
+                          placeholder="Enter area"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor="streetAddress"
+                          className="mb-2 block text-xs font-semibold text-[#20332B]"
+                        >
+                          House, road or street address *
+                        </label>
+
+                        <textarea
+                          id="streetAddress"
+                          value={addressForm.streetAddress}
+                          onChange={(event) =>
+                            updateAddressField(
+                              "streetAddress",
+                              event.target.value
+                            )
+                          }
+                          rows={3}
+                          maxLength={200}
+                          required
+                          disabled={submitting}
+                          placeholder="House number, road number, building name..."
+                          className={`${inputClass} resize-y`}
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="postalCode"
+                          className="mb-2 block text-xs font-semibold text-[#20332B]"
+                        >
+                          Postal code
+                        </label>
+
+                        <input
+                          id="postalCode"
+                          type="text"
+                          value={addressForm.postalCode}
+                          onChange={(event) =>
+                            updateAddressField(
+                              "postalCode",
+                              event.target.value
+                            )
+                          }
+                          disabled={submitting}
+                          placeholder="Postal code"
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+
+                    {selectedAddress === "manual" && (
+                      <div className="mt-5 space-y-4 rounded-xl bg-[#F7F9F7] p-4">
+                        <label className="flex items-start gap-3">
+                          <input
+                            type="checkbox"
+                            checked={saveAddress}
+                            onChange={(event) =>
+                              setSaveAddress(event.target.checked)
+                            }
+                            disabled={submitting || addresses.length >= 5}
+                            className="mt-1 h-4 w-4 accent-[#1A2E26]"
+                          />
+
+                          <span>
+                            <span className="block text-sm font-semibold text-[#20332B]">
+                              Save this address to my address book
+                            </span>
+
+                            <span className="mt-1 block text-xs leading-5 text-[#89958D]">
+                              You can use it for future orders.
+                            </span>
+                          </span>
+                        </label>
+
+                        {addresses.length >= 5 && (
+                          <p className="text-xs text-amber-700">
+                            Your address book has reached its five-address limit.
+                            Remove an address before saving another.
+                          </p>
+                        )}
+
+                        {addresses.length === 0 && (
+                          <p className="text-xs text-[#68766F]">
+                            Your first saved address will become the default
+                            shipping and billing address.
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <Link
@@ -521,7 +890,7 @@ function Checkout() {
                   </Link>
                 </section>
 
-                {/* PAYMENT METHOD */}
+                {/* COD PAYMENT */}
 
                 <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 sm:p-7">
                   <h2 className="text-lg font-extrabold text-[#20332B]">
@@ -547,9 +916,31 @@ function Checkout() {
                       Selected
                     </span>
                   </div>
+
+                  {Number(customerMetrics.refusedCodOrders || 0) > 0 && (
+                    <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                      <p className="text-sm font-bold text-amber-900">
+                        Cash on Delivery account notice
+                      </p>
+
+                      <p className="mt-1 text-xs leading-5 text-amber-800">
+                        Your account has{" "}
+                        {Number(customerMetrics.refusedCodOrders)} recorded
+                        refused COD order(s). LUTech checks your COD eligibility
+                        against the current platform rules when you place an
+                        order.
+                      </p>
+                    </div>
+                  )}
+
+                  <p className="mt-3 text-xs leading-5 text-[#89958D]">
+                    COD availability is subject to the platform's order-value
+                    and refused-order limits. The server performs the final
+                    eligibility check when you confirm your order.
+                  </p>
                 </section>
 
-                {/* CART ITEMS */}
+                {/* ORDER ITEMS */}
 
                 <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 sm:p-7">
                   <h2 className="text-lg font-extrabold text-[#20332B]">
@@ -608,7 +999,7 @@ function Checkout() {
                 </section>
               </div>
 
-              {/* RIGHT COLUMN: ORDER SUMMARY */}
+              {/* ORDER SUMMARY */}
 
               <aside className="overflow-hidden rounded-2xl border border-[#E5E9E5] bg-white lg:sticky lg:top-6">
                 <div className="bg-[#1A2E26] px-5 py-5 text-white">
@@ -622,9 +1013,6 @@ function Checkout() {
                 </div>
 
                 <div className="space-y-4 p-5">
-
-                  {/* SUBTOTAL */}
-
                   <div className="flex justify-between gap-3 text-sm text-[#68766F]">
                     <span>Products ({totalQuantity} items)</span>
 
@@ -633,17 +1021,13 @@ function Checkout() {
                     </span>
                   </div>
 
-                  {/* SHIPPING */}
-
                   <div className="flex justify-between gap-3 text-sm text-[#68766F]">
                     <span>Shipping</span>
 
                     <span className="text-xs text-[#89958D]">
-                      Not included
+                      Not calculated
                     </span>
                   </div>
-
-                  {/* ESTIMATED TOTAL */}
 
                   <div className="border-t border-[#E5E9E5] pt-4">
                     <div className="flex items-center justify-between gap-3">
@@ -657,14 +1041,13 @@ function Checkout() {
                     </div>
 
                     <p className="mt-2 text-[11px] leading-5 text-[#89958D]">
-                      This is an estimated cart subtotal. The server
-                      validates current prices, stock and COD limits
-                      when you place the order. Shipping charges are
-                      not included in this estimate.
+                      This amount is the current product subtotal only.
+                      Shipping charges are not included because the existing
+                      checkout backend does not calculate or return courier
+                      fees. The server validates current prices, stock and COD
+                      limits when you place the order.
                     </p>
                   </div>
-
-                  {/* PLACE ORDER */}
 
                   <button
                     type="submit"
@@ -682,8 +1065,8 @@ function Checkout() {
                   </button>
 
                   <p className="text-center text-[11px] leading-5 text-[#89958D]">
-                    By confirming, you agree to receive the order
-                    at the delivery address provided above.
+                    By confirming, you agree to receive the order at the
+                    delivery address provided above.
                   </p>
                 </div>
               </aside>
