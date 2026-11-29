@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -33,6 +34,20 @@ const EMPTY_PREFERENCES = {
 const inputClass =
   "mt-1 block w-full rounded-lg border border-[#E5E9E5] bg-[#F9FAF9] px-3 py-2.5 text-sm text-[#20332B] outline-none transition focus:border-[#1A2E26] focus:bg-white focus:ring-4 focus:ring-[#1A2E26]/10 disabled:bg-[#F4F6F4]";
 
+function StatusPill({ verified, verifiedText, pendingText }) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
+        verified
+          ? "bg-green-50 text-green-700"
+          : "bg-amber-50 text-amber-700"
+      }`}
+    >
+      {verified ? verifiedText : pendingText}
+    </span>
+  );
+}
+
 function CustomerProfileDetails() {
   const navigate = useNavigate();
 
@@ -53,10 +68,34 @@ function CustomerProfileDetails() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [deactivating, setDeactivating] = useState(false);
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+
+  // ======================================================
+  // NORMALIZE PROFILE DATA
+  // ======================================================
+
+  const normalizeProfile = (customer) => ({
+    fullName: customer.name || "",
+    phone: customer.phone || "",
+    avatarUrl: customer.avatarUrl || "",
+    addresses: Array.isArray(customer.addresses)
+      ? customer.addresses
+      : [],
+    billingProfile: {
+      companyName: customer.billingProfile?.companyName || "",
+      binNumber: customer.billingProfile?.binNumber || "",
+    },
+    preferences: {
+      ...EMPTY_PREFERENCES,
+      ...(customer.preferences || {}),
+    },
+    ownedDevices: Array.isArray(customer.ownedDevices)
+      ? customer.ownedDevices
+      : [],
+  });
 
   // ======================================================
   // LOAD PROFILE
@@ -74,28 +113,7 @@ function CustomerProfileDetails() {
       }
 
       setUser(customer);
-
-      setForm({
-        fullName: customer.name || "",
-        phone: customer.phone || "",
-        avatarUrl: customer.avatarUrl || "",
-
-        addresses: customer.addresses || [],
-
-        billingProfile: {
-          companyName:
-            customer.billingProfile?.companyName || "",
-          binNumber:
-            customer.billingProfile?.binNumber || "",
-        },
-
-        preferences: {
-          ...EMPTY_PREFERENCES,
-          ...(customer.preferences || {}),
-        },
-
-        ownedDevices: customer.ownedDevices || [],
-      });
+      setForm(normalizeProfile(customer));
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -148,16 +166,15 @@ function CustomerProfileDetails() {
 
   const updateAddress = (index, field, value) => {
     setForm((current) => {
-      const addresses = current.addresses.map(
-        (address) => ({ ...address })
-      );
+      const addresses = current.addresses.map((address) => ({
+        ...address,
+      }));
 
       addresses[index] = {
         ...addresses[index],
         [field]: value,
       };
 
-      // Keep only one default shipping address.
       if (field === "isDefaultShipping" && value === true) {
         addresses.forEach((address, i) => {
           if (i !== index) {
@@ -166,7 +183,6 @@ function CustomerProfileDetails() {
         });
       }
 
-      // Keep only one default billing address.
       if (field === "isDefaultBilling" && value === true) {
         addresses.forEach((address, i) => {
           if (i !== index) {
@@ -185,9 +201,7 @@ function CustomerProfileDetails() {
   const removeAddress = (index) => {
     setForm((current) => ({
       ...current,
-      addresses: current.addresses.filter(
-        (_, i) => i !== index
-      ),
+      addresses: current.addresses.filter((_, i) => i !== index),
     }));
   };
 
@@ -246,64 +260,68 @@ function CustomerProfileDetails() {
     setError("");
     setMessage("");
 
-    if (
-      !form.fullName.trim() ||
-      form.fullName.trim().length < 2 ||
-      form.fullName.trim().length > 80
-    ) {
+    const trimmedName = form.fullName.trim();
+
+    if (trimmedName.length < 2 || trimmedName.length > 80) {
       setError("Full name must contain 2–80 characters.");
+      return;
+    }
+
+    if (
+      form.avatarUrl.trim() &&
+      !/^https?:\/\/\S+$/i.test(form.avatarUrl.trim())
+    ) {
+      setError("Please enter a valid HTTP or HTTPS profile image URL.");
       return;
     }
 
     setSaving(true);
 
     try {
-      const response = await updateCustomerProfile(form);
+      const payload = {
+        ...form,
+        fullName: trimmedName,
+        avatarUrl: form.avatarUrl.trim(),
+      };
 
-      setMessage(
-        response.message ||
-          "Customer profile updated successfully."
-      );
+      const response = await updateCustomerProfile(payload);
 
       if (response.user) {
-        setUser(response.user);
+        const updatedUser = response.user;
 
-        // Keep the existing local user information synchronized.
-        const storedUser = localStorage.getItem("userInfo");
+        setUser(updatedUser);
+        setForm(normalizeProfile(updatedUser));
 
-        if (storedUser) {
-          const currentUser = JSON.parse(storedUser);
+        // Keep local navigation/account information synchronized.
+        try {
+          const storedUser = localStorage.getItem("userInfo");
 
-          localStorage.setItem(
-            "userInfo",
-            JSON.stringify({
-              ...currentUser,
-              name: response.user.name,
-              email: response.user.email,
-              role: response.user.role,
-            })
-          );
+          if (storedUser) {
+            const currentUser = JSON.parse(storedUser);
+
+            localStorage.setItem(
+              "userInfo",
+              JSON.stringify({
+                ...currentUser,
+                name: updatedUser.name,
+                email: updatedUser.email,
+                role: updatedUser.role,
+                profileImage:
+                  updatedUser.avatarUrl ||
+                  currentUser.profileImage ||
+                  "",
+              })
+            );
+          }
+        } catch {
+          // Profile update succeeded; malformed local cache
+          // should not turn the successful update into an error.
         }
-
-        setForm((current) => ({
-          ...current,
-          fullName: response.user.name || "",
-          phone: response.user.phone || "",
-          avatarUrl: response.user.avatarUrl || "",
-          addresses: response.user.addresses || [],
-          billingProfile: {
-            companyName:
-              response.user.billingProfile?.companyName || "",
-            binNumber:
-              response.user.billingProfile?.binNumber || "",
-          },
-          preferences: {
-            ...EMPTY_PREFERENCES,
-            ...(response.user.preferences || {}),
-          },
-          ownedDevices: response.user.ownedDevices || [],
-        }));
       }
+
+      setMessage(
+        response.message || "Customer profile updated successfully."
+      );
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -315,17 +333,17 @@ function CustomerProfileDetails() {
   };
 
   // ======================================================
-  // DELETE ACCOUNT
+  // ACCOUNT DEACTIVATION
   // ======================================================
 
-  const handleDeleteAccount = async () => {
+  const handleDeactivateAccount = async () => {
     const confirmed = window.confirm(
-      "Are you sure you want to permanently delete your account?"
+      "Are you sure you want to deactivate your account? You will be signed out. This action may prevent you from accessing your account."
     );
 
     if (!confirmed || !user?._id) return;
 
-    setDeleting(true);
+    setDeactivating(true);
     setError("");
     setMessage("");
 
@@ -335,16 +353,18 @@ function CustomerProfileDetails() {
       localStorage.removeItem("token");
       localStorage.removeItem("userInfo");
 
-      window.alert("Account deleted successfully.");
+      window.alert(
+        "Your account has been deactivated successfully."
+      );
 
       navigate("/", { replace: true });
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to delete your account."
+          "Unable to deactivate your account."
       );
     } finally {
-      setDeleting(false);
+      setDeactivating(false);
     }
   };
 
@@ -410,9 +430,11 @@ function CustomerProfileDetails() {
     );
   }
 
-  const initial = (user.name || "U")
-    .charAt(0)
-    .toUpperCase();
+  const initial = (user.name || "U").charAt(0).toUpperCase();
+
+  const accountStatus = user.status
+    ? user.status.replace(/_/g, " ")
+    : "Not provided";
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F4F6F4]">
@@ -428,8 +450,14 @@ function CustomerProfileDetails() {
 
           <span>/</span>
 
-          <span className="text-[#20332B]">
+          <Link to="/account" className="hover:text-[#1A2E26]">
             My Account
+          </Link>
+
+          <span>/</span>
+
+          <span className="text-[#20332B]">
+            Profile & Security
           </span>
         </div>
 
@@ -441,12 +469,12 @@ function CustomerProfileDetails() {
           </p>
 
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#20332B] sm:text-4xl">
-            My Account
+            Profile & Security
           </h1>
 
-          <p className="mt-2 max-w-xl text-sm leading-6 text-[#68766F]">
-            Manage your personal information, delivery addresses,
-            shopping preferences and devices.
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#68766F]">
+            Manage your personal information, account verification,
+            security information and shopping preferences.
           </p>
         </div>
 
@@ -460,7 +488,7 @@ function CustomerProfileDetails() {
                   {user.avatarUrl ? (
                     <img
                       src={user.avatarUrl}
-                      alt={user.name}
+                      alt={user.name || "Profile"}
                       className="h-full w-full object-cover"
                     />
                   ) : (
@@ -481,8 +509,15 @@ function CustomerProfileDetails() {
 
               <nav className="mt-5 flex flex-col gap-2">
                 <div className="rounded-lg bg-[#E5EDE7] px-3 py-3 text-sm font-semibold text-[#1A2E26]">
-                  My Details
+                  Profile & Security
                 </div>
+
+                <Link
+                  to="/account/addresses"
+                  className="rounded-lg px-3 py-3 text-sm text-[#68766F] transition hover:bg-[#F4F6F4] hover:text-[#1A2E26]"
+                >
+                  Address Book
+                </Link>
 
                 <Link
                   to="/my-orders"
@@ -517,20 +552,32 @@ function CustomerProfileDetails() {
 
             <div className="rounded-xl border border-[#E5E9E5] bg-white p-5">
               <p className="text-xs font-bold uppercase tracking-wide text-[#89958D]">
-                Account Status
+                Account Verification
               </p>
 
-              <p className={`mt-3 text-sm font-semibold ${
-                user.isVerified ? "text-green-700" : "text-amber-700"
-              }`}>
-                {user.isVerified
-                  ? "Verified Account"
-                  : "Verification Pending"}
-              </p>
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <span className="text-sm text-[#53645A]">
+                  Email
+                </span>
 
-              <p className="mt-2 text-xs text-[#89958D]">
-                Phone: {user.isPhoneVerified ? "Verified" : "Not verified"}
-              </p>
+                <StatusPill
+                  verified={Boolean(user.isVerified)}
+                  verifiedText="Verified"
+                  pendingText="Pending"
+                />
+              </div>
+
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <span className="text-sm text-[#53645A]">
+                  Phone
+                </span>
+
+                <StatusPill
+                  verified={Boolean(user.isPhoneVerified)}
+                  verifiedText="Verified"
+                  pendingText="Not verified"
+                />
+              </div>
             </div>
           </aside>
 
@@ -592,6 +639,10 @@ function CustomerProfileDetails() {
                       readOnly
                       className={inputClass}
                     />
+
+                    <span className="mt-1 block font-normal text-[#89958D]">
+                      Email address cannot currently be changed here.
+                    </span>
                   </label>
 
                   <label className="text-xs font-semibold text-[#20332B]">
@@ -622,7 +673,139 @@ function CustomerProfileDetails() {
                       placeholder="https://example.com/photo.jpg"
                       className={inputClass}
                     />
+
+                    <span className="mt-1 block font-normal text-[#89958D]">
+                      Provide an image URL. Direct image upload is not
+                      currently available.
+                    </span>
                   </label>
+                </div>
+              </section>
+
+              {/* Profile and security */}
+
+              <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 shadow-sm sm:p-7">
+                <div>
+                  <h2 className="text-xl font-bold text-[#20332B]">
+                    Profile & Security
+                  </h2>
+
+                  <p className="mt-1 text-sm text-[#68766F]">
+                    Review your account verification and security status.
+                  </p>
+                </div>
+
+                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="rounded-xl border border-[#E5E9E5] bg-[#F9FAF9] p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#89958D]">
+                      Email Verification
+                    </p>
+
+                    <div className="mt-2">
+                      <StatusPill
+                        verified={Boolean(user.isVerified)}
+                        verifiedText="Email verified"
+                        pendingText="Verification pending"
+                      />
+                    </div>
+
+                    <p className="mt-3 text-xs leading-5 text-[#68766F]">
+                      {user.isVerified
+                        ? "Your email address is marked as verified."
+                        : "Your email address is not currently marked as verified."}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-[#E5E9E5] bg-[#F9FAF9] p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#89958D]">
+                      Phone Verification
+                    </p>
+
+                    <div className="mt-2">
+                      <StatusPill
+                        verified={Boolean(user.isPhoneVerified)}
+                        verifiedText="Phone verified"
+                        pendingText="Not verified"
+                      />
+                    </div>
+
+                    <p className="mt-3 text-xs leading-5 text-[#68766F]">
+                      {user.isPhoneVerified
+                        ? "Your phone number is marked as verified."
+                        : "Phone verification is not currently available from this profile page."}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-[#E5E9E5] bg-[#F9FAF9] p-4 sm:col-span-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#89958D]">
+                      Account Status
+                    </p>
+
+                    <p className="mt-2 text-sm font-semibold capitalize text-[#20332B]">
+                      {accountStatus}
+                    </p>
+
+                    <p className="mt-2 text-xs leading-5 text-[#68766F]">
+                      This status is supplied by your account profile.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-5 space-y-3">
+                  <div className="rounded-xl border border-[#E5E9E5] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-[#20332B]">
+                        Password Management
+                      </h3>
+
+                      <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                        Not available
+                      </span>
+                    </div>
+
+                    <p className="mt-2 text-sm leading-6 text-[#68766F]">
+                      Password changing is not currently supported by
+                      the connected customer API. No password-change
+                      action is available on this page.
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-[#E5E9E5] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-[#20332B]">
+                        Phone OTP Verification
+                      </h3>
+
+                      <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                        Not available
+                      </span>
+                    </div>
+
+                    <p className="mt-2 text-sm leading-6 text-[#68766F]">
+                      The available OTP functionality does not provide
+                      authenticated phone re-verification from this
+                      customer profile.
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-[#E5E9E5] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-[#20332B]">
+                        Email Change & Re-verification
+                      </h3>
+
+                      <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                        Not available
+                      </span>
+                    </div>
+
+                    <p className="mt-2 text-sm leading-6 text-[#68766F]">
+                      Your email address is read-only here. The
+                      connected API does not currently provide an
+                      authenticated email-change and re-verification
+                      flow.
+                    </p>
+                  </div>
                 </div>
               </section>
 
@@ -766,12 +949,16 @@ function CustomerProfileDetails() {
                 </div>
               </section>
 
-              {/* Preferences */}
+              {/* Communication preferences */}
 
               <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 shadow-sm sm:p-7">
                 <h2 className="text-xl font-bold text-[#20332B]">
                   Communication Preferences
                 </h2>
+
+                <p className="mt-1 text-sm text-[#68766F]">
+                  Manage your preferred customer notifications.
+                </p>
 
                 <div className="mt-5 space-y-4">
                   {[
@@ -885,7 +1072,7 @@ function CustomerProfileDetails() {
                 <div className="mt-5 space-y-3">
                   {form.ownedDevices.map((device, index) => (
                     <div
-                      key={index}
+                      key={device._id || index}
                       className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]"
                     >
                       {[
@@ -928,7 +1115,7 @@ function CustomerProfileDetails() {
                 </div>
               </section>
 
-              {/* Shopping metrics */}
+              {/* Shopping statistics */}
 
               <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 shadow-sm sm:p-7">
                 <h2 className="text-xl font-bold text-[#20332B]">
@@ -968,38 +1155,44 @@ function CustomerProfileDetails() {
                 </div>
               </section>
 
-              {/* Save */}
+              {/* Save profile */}
 
               <button
                 type="submit"
-                disabled={saving || deleting}
+                disabled={saving || deactivating}
                 className="w-full rounded-lg bg-[#1A2E26] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#294438] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
               >
-                {saving
-                  ? "Saving Changes..."
-                  : "Save Customer Information"}
+                {saving ? "Saving Changes..." : "Save Changes"}
               </button>
             </form>
 
-            {/* Delete account */}
+            {/* Account deactivation */}
 
             <section className="rounded-2xl border border-red-200 bg-white p-5 sm:p-7">
-              <h2 className="font-bold text-red-800">
-                Delete Account
+              <p className="text-xs font-bold uppercase tracking-wide text-red-700">
+                Account Management
+              </p>
+
+              <h2 className="mt-2 text-xl font-bold text-[#20332B]">
+                Deactivate Account
               </h2>
 
-              <p className="mt-2 max-w-xl text-sm leading-6 text-[#68766F]">
-                Account deletion may permanently remove your account
-                and associated information.
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-[#68766F]">
+                Deactivating your account changes its status through
+                the existing account endpoint and signs you out.
+                This action is not the same as permanently deleting
+                your account data.
               </p>
 
               <button
                 type="button"
-                onClick={handleDeleteAccount}
-                disabled={saving || deleting}
-                className="mt-4 rounded-lg border border-red-200 px-5 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
+                onClick={handleDeactivateAccount}
+                disabled={saving || deactivating}
+                className="mt-4 rounded-lg border border-red-200 px-5 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {deleting ? "Deleting..." : "Delete My Account"}
+                {deactivating
+                  ? "Deactivating Account..."
+                  : "Deactivate My Account"}
               </button>
             </section>
           </div>

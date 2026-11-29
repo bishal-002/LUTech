@@ -158,7 +158,7 @@ function SellerPendingRoute() {
         <p className="mt-3 text-sm leading-6 text-[#B5C9C1]">
           {isRejected
             ? "Your seller application was not approved. Please contact the administrator for further information."
-            : "Your seller account is waiting for administrator approval. You will be able to access your seller workspace once your application is approved."}
+            : "Your seller account is waiting for administrator approval. You will be able to access your seller workspace once it is approved."}
         </p>
 
         <button
@@ -190,17 +190,38 @@ function App() {
           {/* CUSTOMER ACCOUNT */}
           <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
             <Route path="/cart" element={<Cart />} />
+
+            {/* Profile & Security Settings */}
+            <Route path="/account/profile" element={<Profile />} />
+
+            {/* Backward-compatible profile URL */}
             <Route path="/profile" element={<Profile />} />
+
             <Route path="/my-orders" element={<CustomerOrders />} />
             <Route path="/wishlist" element={<CustomerWishlist />} />
             <Route path="/become-seller" element={<BecomeSeller />} />
             <Route path="/account" element={<CustomerAccountDashboard />} />
-            <Route path="/account/addresses" element={<CustomerAddressBook />} />
-            <Route path="/account/my-gear" element={<CustomerMyGear />} />
+            <Route
+              path="/account/addresses"
+              element={<CustomerAddressBook />}
+            />
+            <Route
+              path="/account/my-gear"
+              element={<CustomerMyGear />}
+            />
             <Route path="/checkout" element={<Checkout />} />
-            <Route path="/account/orders/:orderId" element={<CustomerOrderDetails />} />
-            <Route path="/order-confirmation" element={<OrderConfirmation />} />
-            <Route path="/account/notifications" element={<CustomerNotificationPreferences />} />
+            <Route
+              path="/account/orders/:orderId"
+              element={<CustomerOrderDetails />}
+            />
+            <Route
+              path="/order-confirmation"
+              element={<OrderConfirmation />}
+            />
+            <Route
+              path="/account/notifications"
+              element={<CustomerNotificationPreferences />}
+            />
           </Route>
         </Route>
 
@@ -231,7 +252,6 @@ function App() {
           <Route element={<ApprovedSellerRoute />}>
             <Route path="/seller" element={<SellerLayout />}>
               <Route index element={<Navigate to="home" replace />} />
-
               <Route path="home" element={<SellerHome />} />
               <Route path="dashboard" element={<SellerDashboard />} />
               <Route path="products" element={<SellerProducts />} />

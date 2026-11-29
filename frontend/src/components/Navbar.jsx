@@ -15,6 +15,7 @@ function Navbar() {
   const location = useLocation();
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [accountLinksOpen, setAccountLinksOpen] = useState(false);
 
   const userInfo = useMemo(() => {
     try {
@@ -28,6 +29,7 @@ function Navbar() {
 
   useEffect(() => {
     setMenuOpen(false);
+    setAccountLinksOpen(false);
   }, [location.pathname]);
 
   const handleLogout = () => {
@@ -35,6 +37,8 @@ function Navbar() {
     localStorage.removeItem("userInfo");
 
     setMenuOpen(false);
+    setAccountLinksOpen(false);
+
     navigate("/login", { replace: true });
   };
 
@@ -42,12 +46,10 @@ function Navbar() {
     location.pathname === path ||
     (path !== "/" && location.pathname.startsWith(`${path}/`));
 
-  // Public navigation
-  const navItems = [
-    { label: "Products", path: "/products" },
-  ];
+  // Keep the main navigation compact.
+  const navItems = [{ label: "Products", path: "/products" }];
 
-  // Guest navigation
+  // Guest navigation.
   if (!userInfo) {
     navItems.push(
       { label: "Login", path: "/login" },
@@ -55,56 +57,26 @@ function Navbar() {
     );
   }
 
-  // Customer navigation
-  if (isCustomer) {
-    navItems.push(
-      { label: "My Account", path: "/account" },
-      { label: "Address Book", path: "/account/addresses" },
-      { label: "My Gear", path: "/account/my-gear" },
-      { label: "Notifications", path: "/account/notifications" },
-      { label: "My Orders", path: "/my-orders" },
-      { label: "Wishlist", path: "/wishlist" },
-      { label: "Cart", path: "/cart" },
-      { label: "Become a Seller", path: "/become-seller" }
-    );
-  }
+  // Customer links are grouped inside the account menu.
+  const customerAccountLinks = [
+    { label: "My Account", path: "/account" },
+    { label: "Profile & Security", path: "/account/profile" },
+    { label: "Address Book", path: "/account/addresses" },
+    { label: "My Gear", path: "/account/my-gear" },
+    { label: "Notifications", path: "/account/notifications" },
+    { label: "My Orders", path: "/my-orders" },
+    { label: "Wishlist", path: "/wishlist" },
+    { label: "Cart", path: "/cart" },
+    { label: "Become a Seller", path: "/become-seller" },
+  ];
 
-  // Account dropdown
   const accountItems = [
     ...(isCustomer
       ? [
-          {
-            label: "My Account",
-            onClick: () => navigate("/account"),
-          },
-          {
-            label: "Profile",
-            onClick: () => navigate("/profile"),
-          },
-          {
-            label: "Address Book",
-            onClick: () => navigate("/account/addresses"),
-          },
-          {
-            label: "My Gear",
-            onClick: () => navigate("/account/my-gear"),
-          },
-          {
-            label: "Notification Preferences",
-            onClick: () => navigate("/account/notifications"),
-          },
-          {
-            label: "My Orders",
-            onClick: () => navigate("/my-orders"),
-          },
-          {
-            label: "Wishlist",
-            onClick: () => navigate("/wishlist"),
-          },
-          {
-            label: "Cart",
-            onClick: () => navigate("/cart"),
-          },
+          ...customerAccountLinks.map((item) => ({
+            label: item.label,
+            onClick: () => navigate(item.path),
+          })),
         ]
       : []),
     { type: "divider" },
@@ -131,7 +103,7 @@ function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-[#E5E9E5] bg-[#F4F6F4]/95 backdrop-blur-md">
-      {/* Desktop Navigation */}
+      {/* Compact Desktop Navigation */}
       <div className="mx-auto hidden w-full max-w-7xl px-4 lg:block lg:px-8">
         <TopNav
           label="LUTech main navigation"
@@ -151,21 +123,21 @@ function Navbar() {
           }
           endContent={
             userInfo ? (
-              <div className="flex items-center gap-3">
-                <span className="max-w-32 truncate text-sm font-medium text-[#68766F]">
+              <div className="flex items-center gap-2">
+                <span className="max-w-36 truncate text-sm font-medium text-[#68766F]">
                   {userInfo.name || "Account"}
                 </span>
 
                 <DropdownMenu
                   placement="below"
                   alignment="end"
-                  menuWidth={220}
+                  menuWidth={230}
                   items={accountItems}
                   renderTrigger={(triggerProps) => (
                     <button
                       type="button"
                       {...triggerProps}
-                      className="flex items-center rounded-full outline-none transition hover:ring-2 hover:ring-[#E5EDE7]"
+                      className="flex items-center gap-2 rounded-full outline-none transition hover:ring-2 hover:ring-[#E5EDE7]"
                       aria-label="Open account menu"
                     >
                       <Avatar
@@ -173,6 +145,8 @@ function Navbar() {
                         src={userInfo.profileImage || undefined}
                         size="md"
                       />
+
+                      <span className="text-xs text-[#68766F]">▾</span>
                     </button>
                   )}
                 />
@@ -190,9 +164,7 @@ function Navbar() {
           type="button"
           onClick={() => setMenuOpen((previous) => !previous)}
           aria-label={
-            menuOpen
-              ? "Close navigation menu"
-              : "Open navigation menu"
+            menuOpen ? "Close navigation menu" : "Open navigation menu"
           }
           aria-expanded={menuOpen}
           aria-controls="lutech-mobile-navigation"
@@ -229,16 +201,14 @@ function Navbar() {
             </div>
           )}
 
-          {/* Main Navigation Links */}
+          {/* Main Navigation */}
           <div className="flex flex-col gap-1">
             {navItems.map((item) => (
               <Link
                 key={item.path}
                 to={item.path}
                 onClick={() => setMenuOpen(false)}
-                aria-current={
-                  isActive(item.path) ? "page" : undefined
-                }
+                aria-current={isActive(item.path) ? "page" : undefined}
                 className={`rounded-lg px-3 py-3 text-sm font-medium no-underline transition-colors ${
                   isActive(item.path)
                     ? "bg-[#E5EDE7] text-[#1A2E26]"
@@ -250,36 +220,53 @@ function Navbar() {
             ))}
           </div>
 
-          {/* Customer Account Links */}
+          {/* Collapsible Customer Account Menu */}
           {isCustomer && (
-            <div className="mt-4 border-t border-[#E5E9E5] pt-3">
-              <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-[#89958D]">
-                Account Settings
-              </p>
-
-              <Link
-                to="/profile"
-                onClick={() => setMenuOpen(false)}
-                className="block rounded-lg px-3 py-3 text-sm font-medium text-[#68766F] no-underline transition-colors hover:bg-[#E5EDE7] hover:text-[#1A2E26]"
+            <div className="mt-3 border-t border-[#E5E9E5] pt-3">
+              <button
+                type="button"
+                onClick={() =>
+                  setAccountLinksOpen((previous) => !previous)
+                }
+                aria-expanded={accountLinksOpen}
+                className="flex w-full items-center justify-between rounded-lg px-3 py-3 text-sm font-semibold text-[#1A2E26] transition hover:bg-[#E5EDE7]"
               >
-                Edit Profile
-              </Link>
+                <span>My Account</span>
 
-              <Link
-                to="/account/notifications"
-                onClick={() => setMenuOpen(false)}
-                className={`block rounded-lg px-3 py-3 text-sm font-medium no-underline transition-colors ${
-                  isActive("/account/notifications")
-                    ? "bg-[#E5EDE7] text-[#1A2E26]"
-                    : "text-[#68766F] hover:bg-[#E5EDE7] hover:text-[#1A2E26]"
-                }`}
-              >
-                Notification Preferences
-              </Link>
+                <span
+                  className={`text-xs transition-transform ${
+                    accountLinksOpen ? "rotate-180" : ""
+                  }`}
+                >
+                  ▼
+                </span>
+              </button>
+
+              {accountLinksOpen && (
+                <div className="mt-1 flex flex-col gap-1 border-l-2 border-[#E5EDE7] pl-3">
+                  {customerAccountLinks.map((item) => (
+                    <Link
+                      key={item.path}
+                      to={item.path}
+                      onClick={() => setMenuOpen(false)}
+                      aria-current={
+                        isActive(item.path) ? "page" : undefined
+                      }
+                      className={`rounded-lg px-3 py-2.5 text-sm font-medium no-underline transition-colors ${
+                        isActive(item.path)
+                          ? "bg-[#E5EDE7] text-[#1A2E26]"
+                          : "text-[#68766F] hover:bg-[#E5EDE7] hover:text-[#1A2E26]"
+                      }`}
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
-          {/* Logout */}
+          {/* Mobile Logout */}
           {userInfo && (
             <button
               type="button"
