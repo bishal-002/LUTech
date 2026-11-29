@@ -317,6 +317,9 @@ function CustomerProfileDetails() {
           // Profile update succeeded; malformed local cache
           // should not turn the successful update into an error.
         }
+
+        // Notify AuthContext and Navbar about the updated profile.
+        window.dispatchEvent(new Event("lutech:auth-changed"));
       }
 
       setMessage(
@@ -353,6 +356,9 @@ function CustomerProfileDetails() {
       localStorage.removeItem("token");
       localStorage.removeItem("userInfo");
 
+      // Notify AuthContext and Navbar that the session has ended.
+      window.dispatchEvent(new Event("lutech:auth-changed"));
+
       window.alert(
         "Your account has been deactivated successfully."
       );
@@ -375,6 +381,9 @@ function CustomerProfileDetails() {
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("userInfo");
+
+    // Keep AuthContext synchronized with the cleared session.
+    window.dispatchEvent(new Event("lutech:auth-changed"));
 
     navigate("/login", { replace: true });
   };

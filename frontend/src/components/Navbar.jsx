@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { TopNav, TopNavItem } from "@astryxdesign/core/TopNav";
@@ -10,22 +10,37 @@ function RouterLink({ href, ...props }) {
   return <Link to={href} {...props} />;
 }
 
+function readUserInfo() {
+  try {
+    return JSON.parse(localStorage.getItem("userInfo")) || null;
+  } catch {
+    return null;
+  }
+}
+
 function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountLinksOpen, setAccountLinksOpen] = useState(false);
-
-  const userInfo = useMemo(() => {
-    try {
-      return JSON.parse(localStorage.getItem("userInfo")) || null;
-    } catch {
-      return null;
-    }
-  }, [location.pathname]);
+  const [userInfo, setUserInfo] = useState(readUserInfo);
 
   const isCustomer = userInfo?.role === "customer";
+
+  useEffect(() => {
+    const syncUserInfo = () => {
+      setUserInfo(readUserInfo());
+    };
+
+    window.addEventListener("storage", syncUserInfo);
+    window.addEventListener("lutech:auth-changed", syncUserInfo);
+
+    return () => {
+      window.removeEventListener("storage", syncUserInfo);
+      window.removeEventListener("lutech:auth-changed", syncUserInfo);
+    };
+  }, []);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -35,6 +50,8 @@ function Navbar() {
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("userInfo");
+
+    window.dispatchEvent(new Event("lutech:auth-changed"));
 
     setMenuOpen(false);
     setAccountLinksOpen(false);
@@ -72,12 +89,10 @@ function Navbar() {
 
   const accountItems = [
     ...(isCustomer
-      ? [
-          ...customerAccountLinks.map((item) => ({
-            label: item.label,
-            onClick: () => navigate(item.path),
-          })),
-        ]
+      ? customerAccountLinks.map((item) => ({
+          label: item.label,
+          onClick: () => navigate(item.path),
+        }))
       : []),
     { type: "divider" },
     {
