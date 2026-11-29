@@ -30,6 +30,7 @@ import CustomerMyGear from "./pages/customer/CustomerMyGear";
 import Checkout from "./pages/customer/Checkout";
 import CustomerOrderDetails from "./pages/customer/CustomerOrderDetails";
 import OrderConfirmation from "./pages/customer/OrderConfirmation";
+import CustomerNotificationPreferences from "./pages/customer/CustomerNotificationPreferences";
 
 // Seller Pages
 import SellerHome from "./pages/seller/SellerHome";
@@ -199,6 +200,7 @@ function App() {
             <Route path="/checkout" element={<Checkout />} />
             <Route path="/account/orders/:orderId" element={<CustomerOrderDetails />} />
             <Route path="/order-confirmation" element={<OrderConfirmation />} />
+            <Route path="/account/notifications" element={<CustomerNotificationPreferences />} />
           </Route>
         </Route>
 

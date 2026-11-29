@@ -60,11 +60,12 @@ function Navbar() {
     navItems.push(
       { label: "My Account", path: "/account" },
       { label: "Address Book", path: "/account/addresses" },
+      { label: "My Gear", path: "/account/my-gear" },
+      { label: "Notifications", path: "/account/notifications" },
       { label: "My Orders", path: "/my-orders" },
       { label: "Wishlist", path: "/wishlist" },
       { label: "Cart", path: "/cart" },
-      { label: "Become a Seller", path: "/become-seller" },
-      { label: "My Gear", path: "/account/my-gear" },
+      { label: "Become a Seller", path: "/become-seller" }
     );
   }
 
@@ -72,35 +73,39 @@ function Navbar() {
   const accountItems = [
     ...(isCustomer
       ? [
-        {
-          label: "My Account",
-          onClick: () => navigate("/account"),
-        },
-        {
-          label: "Address Book",
-          onClick: () => navigate("/account/addresses"),
-        },
-        {
-          label: "My Gear",
-          onClick: () => navigate("/account/my-gear"),
-        },
-        {
-          label: "Profile",
-          onClick: () => navigate("/profile"),
-        },
-        {
-          label: "My Orders",
-          onClick: () => navigate("/my-orders"),
-        },
-        {
-          label: "Wishlist",
-          onClick: () => navigate("/wishlist"),
-        },
-        {
-          label: "Cart",
-          onClick: () => navigate("/cart"),
-        },
-      ]
+          {
+            label: "My Account",
+            onClick: () => navigate("/account"),
+          },
+          {
+            label: "Profile",
+            onClick: () => navigate("/profile"),
+          },
+          {
+            label: "Address Book",
+            onClick: () => navigate("/account/addresses"),
+          },
+          {
+            label: "My Gear",
+            onClick: () => navigate("/account/my-gear"),
+          },
+          {
+            label: "Notification Preferences",
+            onClick: () => navigate("/account/notifications"),
+          },
+          {
+            label: "My Orders",
+            onClick: () => navigate("/my-orders"),
+          },
+          {
+            label: "Wishlist",
+            onClick: () => navigate("/wishlist"),
+          },
+          {
+            label: "Cart",
+            onClick: () => navigate("/cart"),
+          },
+        ]
       : []),
     { type: "divider" },
     {
@@ -154,7 +159,7 @@ function Navbar() {
                 <DropdownMenu
                   placement="below"
                   alignment="end"
-                  menuWidth={200}
+                  menuWidth={220}
                   items={accountItems}
                   renderTrigger={(triggerProps) => (
                     <button
@@ -224,6 +229,7 @@ function Navbar() {
             </div>
           )}
 
+          {/* Main Navigation Links */}
           <div className="flex flex-col gap-1">
             {navItems.map((item) => (
               <Link
@@ -233,20 +239,22 @@ function Navbar() {
                 aria-current={
                   isActive(item.path) ? "page" : undefined
                 }
-                className={`rounded-lg px-3 py-3 text-sm font-medium no-underline transition-colors ${isActive(item.path)
-                  ? "bg-[#E5EDE7] text-[#1A2E26]"
-                  : "text-[#68766F] hover:bg-[#E5EDE7] hover:text-[#1A2E26]"
-                  }`}
+                className={`rounded-lg px-3 py-3 text-sm font-medium no-underline transition-colors ${
+                  isActive(item.path)
+                    ? "bg-[#E5EDE7] text-[#1A2E26]"
+                    : "text-[#68766F] hover:bg-[#E5EDE7] hover:text-[#1A2E26]"
+                }`}
               >
                 {item.label}
               </Link>
             ))}
           </div>
 
+          {/* Customer Account Links */}
           {isCustomer && (
             <div className="mt-4 border-t border-[#E5E9E5] pt-3">
               <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-[#89958D]">
-                Account
+                Account Settings
               </p>
 
               <Link
@@ -256,17 +264,22 @@ function Navbar() {
               >
                 Edit Profile
               </Link>
+
+              <Link
+                to="/account/notifications"
+                onClick={() => setMenuOpen(false)}
+                className={`block rounded-lg px-3 py-3 text-sm font-medium no-underline transition-colors ${
+                  isActive("/account/notifications")
+                    ? "bg-[#E5EDE7] text-[#1A2E26]"
+                    : "text-[#68766F] hover:bg-[#E5EDE7] hover:text-[#1A2E26]"
+                }`}
+              >
+                Notification Preferences
+              </Link>
             </div>
           )}
 
-          <Link
-            to="/account/my-gear"
-            onClick={() => setMenuOpen(false)}
-            className="block rounded-lg px-3 py-3 text-sm font-medium text-[#68766F] no-underline transition-colors hover:bg-[#E5EDE7] hover:text-[#1A2E26]"
-          >
-            My Gear
-          </Link>
-
+          {/* Logout */}
           {userInfo && (
             <button
               type="button"
