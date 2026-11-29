@@ -11,6 +11,10 @@ import {
   updateCustomerProfile,
 } from "../../services/userService";
 
+// ======================================================
+// CONSTANTS
+// ======================================================
+
 const EMPTY_ADDRESS = {
   label: "Home",
   recipientName: "",
@@ -24,12 +28,24 @@ const EMPTY_ADDRESS = {
   isDefaultBilling: false,
 };
 
+const EMPTY_BILLING_PROFILE = {
+  companyName: "",
+  binNumber: "",
+};
+
 const ADDRESS_LABELS = [
   "Home",
   "Office",
   "Campus / Hostel",
   "Other",
 ];
+
+const inputClass =
+  "w-full rounded-lg border border-[#DCE5DE] bg-[#F9FAF9] px-3 py-3 text-sm text-[#20332B] outline-none transition focus:border-[#1A2E26] disabled:opacity-60";
+
+// ======================================================
+// HELPERS
+// ======================================================
 
 const formatPrice = (value) =>
   `৳${Number(value || 0).toLocaleString("en-BD", {
@@ -73,25 +89,87 @@ const getMainImage = (product) => {
   return mainImage?.url || product?.image || "";
 };
 
-const inputClass =
-  "w-full rounded-lg border border-[#DCE5DE] bg-[#F9FAF9] px-3 py-3 text-sm text-[#20332B] outline-none transition focus:border-[#1A2E26] disabled:opacity-60";
+// Convert known backend COD rejection messages into
+// clearer customer-facing explanations.
+const getCodRestrictionDetails = (message = "") => {
+  const normalizedMessage = String(message).toLowerCase();
+
+  if (
+    normalizedMessage.includes(
+      "refused cod order limit has been reached"
+    )
+  ) {
+    return {
+      title: "Cash on Delivery is unavailable",
+      message:
+        "Your account has reached the platform's permitted limit for refused Cash on Delivery orders. COD cannot be used for this checkout.",
+      action:
+        "If you believe this restriction is incorrect, contact LUTech support.",
+      type: "refusal",
+    };
+  }
+
+  if (
+    normalizedMessage.includes("exceeds the cod maximum")
+  ) {
+    const amountMatch = String(message).match(
+      /cart total of BDT ([\d,.]+) exceeds the COD maximum of BDT ([\d,.]+)/i
+    );
+
+    const cartAmount = amountMatch?.[1];
+    const maximumAmount = amountMatch?.[2];
+
+    return {
+      title: "Your cart exceeds the COD limit",
+      message:
+        cartAmount && maximumAmount
+          ? `Your cart total is BDT ${cartAmount}, while the current Cash on Delivery maximum is BDT ${maximumAmount}.`
+          : message,
+      action:
+        "Return to your cart and reduce the order value before trying again.",
+      type: "maximum",
+    };
+  }
+
+  return null;
+};
+
+// ======================================================
+// COMPONENT
+// ======================================================
 
 function Checkout() {
   const navigate = useNavigate();
 
+  // Cart and customer data
   const [cartItems, setCartItems] = useState([]);
   const [addresses, setAddresses] = useState([]);
   const [customerMetrics, setCustomerMetrics] = useState({});
 
-  const [selectedAddress, setSelectedAddress] = useState("manual");
-  const [addressForm, setAddressForm] = useState(EMPTY_ADDRESS);
+  // Delivery address
+  const [selectedAddress, setSelectedAddress] =
+    useState("manual");
+
+  const [addressForm, setAddressForm] =
+    useState(EMPTY_ADDRESS);
 
   const [saveAddress, setSaveAddress] = useState(false);
+
+  // Corporate billing
+  const [useBusinessBilling, setUseBusinessBilling] =
+    useState(false);
+
+  const [billingProfile, setBillingProfile] =
+    useState(EMPTY_BILLING_PROFILE);
+
+  // Page state
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
+  // Feedback
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [codRestriction, setCodRestriction] = useState(null);
 
   // ======================================================
   // LOAD CART AND CUSTOMER PROFILE
@@ -109,7 +187,9 @@ function Checkout() {
 
       const user = profileResponse.user || {};
 
-      const formattedItems = (cartResponse.data.items || [])
+      const formattedItems = (
+        cartResponse.data?.items || []
+      )
         .map((cartItem) => {
           const product =
             cartItem.productId &&
@@ -122,7 +202,8 @@ function Checkout() {
           const variant =
             product.variants?.find(
               (item) =>
-                String(item._id) === String(cartItem.variantId)
+                String(item._id) ===
+                String(cartItem.variantId)
             ) || null;
 
           const price = variant
@@ -132,13 +213,18 @@ function Checkout() {
           return {
             cartItemId: cartItem._id,
             productId: product._id,
-            name: product.name || product.title || "Product",
+            name:
+              product.name ||
+              product.title ||
+              "Product",
             image: getMainImage(product),
             price: Number(price) || 0,
             quantity: Number(cartItem.quantity) || 1,
             variantLabel: variant?.attributes
               ? Object.entries(variant.attributes)
-                  .map(([key, value]) => `${key}: ${value}`)
+                  .map(
+                    ([key, value]) => `${key}: ${value}`
+                  )
                   .join(" / ")
               : variant?.sku || "",
           };
@@ -149,18 +235,28 @@ function Checkout() {
         ? user.addresses
         : [];
 
+      const savedBillingProfile = {
+        ...EMPTY_BILLING_PROFILE,
+        ...(user.billingProfile || {}),
+      };
+
       setCartItems(formattedItems);
       setAddresses(savedAddresses);
       setCustomerMetrics(user.customerMetrics || {});
+      setBillingProfile(savedBillingProfile);
 
+      // Select the default shipping address first.
       const defaultAddress =
-        savedAddresses.find((item) => item.isDefaultShipping) ||
-        savedAddresses[0];
+        savedAddresses.find(
+          (item) => item.isDefaultShipping
+        ) || savedAddresses[0];
 
       if (defaultAddress) {
-        const addressIndex = savedAddresses.indexOf(defaultAddress);
+        const addressIndex =
+          savedAddresses.indexOf(defaultAddress);
 
         setSelectedAddress(String(addressIndex));
+
         setAddressForm({
           ...EMPTY_ADDRESS,
           ...defaultAddress,
@@ -194,7 +290,8 @@ function Checkout() {
   const subtotal = useMemo(
     () =>
       cartItems.reduce(
-        (total, item) => total + item.price * item.quantity,
+        (total, item) =>
+          total + item.price * item.quantity,
         0
       ),
     [cartItems]
@@ -210,6 +307,16 @@ function Checkout() {
   );
 
   // ======================================================
+  // GENERAL FEEDBACK RESET
+  // ======================================================
+
+  const clearFeedback = () => {
+    setError("");
+    setSuccessMessage("");
+    setCodRestriction(null);
+  };
+
+  // ======================================================
   // ADDRESS FORM
   // ======================================================
 
@@ -219,8 +326,7 @@ function Checkout() {
       [field]: value,
     }));
 
-    setError("");
-    setSuccessMessage("");
+    clearFeedback();
   };
 
   const selectSavedAddress = (index) => {
@@ -236,8 +342,7 @@ function Checkout() {
     });
 
     setSaveAddress(false);
-    setError("");
-    setSuccessMessage("");
+    clearFeedback();
   };
 
   const selectNewAddress = () => {
@@ -252,9 +357,12 @@ function Checkout() {
     });
 
     setSaveAddress(false);
-    setError("");
-    setSuccessMessage("");
+    clearFeedback();
   };
+
+  // ======================================================
+  // ADDRESS VALIDATION
+  // ======================================================
 
   const validateAddress = () => {
     if (!addressForm.recipientName.trim()) {
@@ -269,7 +377,11 @@ function Checkout() {
       return "Enter a delivery phone number.";
     }
 
-    if (!isValidBdPhone(normalizePhone(addressForm.recipientPhone))) {
+    if (
+      !isValidBdPhone(
+        normalizePhone(addressForm.recipientPhone)
+      )
+    ) {
       return "Enter a valid Bangladesh mobile number.";
     }
 
@@ -306,14 +418,18 @@ function Checkout() {
 
   const saveNewAddressToProfile = async () => {
     if (addresses.length >= 5) {
-      throw new Error("You can save a maximum of 5 addresses.");
+      throw new Error(
+        "You can save a maximum of 5 addresses."
+      );
     }
 
     const normalizedAddress = {
       ...addressForm,
       label: addressForm.label || "Home",
       recipientName: addressForm.recipientName.trim(),
-      recipientPhone: normalizePhone(addressForm.recipientPhone),
+      recipientPhone: normalizePhone(
+        addressForm.recipientPhone
+      ),
       division: addressForm.division.trim(),
       district: addressForm.district.trim(),
       area: addressForm.area.trim(),
@@ -361,6 +477,66 @@ function Checkout() {
   };
 
   // ======================================================
+  // CORPORATE / B2B BILLING
+  // ======================================================
+
+  const updateBillingField = (field, value) => {
+    setBillingProfile((current) => ({
+      ...current,
+      [field]: value,
+    }));
+
+    clearFeedback();
+  };
+
+  const validateBillingProfile = () => {
+    if (!useBusinessBilling) {
+      return "";
+    }
+
+    if (!billingProfile.companyName.trim()) {
+      return "Enter your company or business name.";
+    }
+
+    if (billingProfile.companyName.trim().length > 120) {
+      return "Company name cannot exceed 120 characters.";
+    }
+
+    if (!billingProfile.binNumber.trim()) {
+      return "Enter your business BIN number.";
+    }
+
+    if (billingProfile.binNumber.trim().length > 30) {
+      return "BIN number cannot exceed 30 characters.";
+    }
+
+    return "";
+  };
+
+  const saveBillingProfile = async () => {
+    const normalizedBillingProfile = {
+      companyName: billingProfile.companyName.trim(),
+      binNumber: billingProfile.binNumber.trim(),
+    };
+
+    const response = await updateCustomerProfile({
+      billingProfile: normalizedBillingProfile,
+    });
+
+    if (!response.user) {
+      throw new Error(
+        "The server did not confirm the updated billing profile."
+      );
+    }
+
+    setBillingProfile({
+      ...EMPTY_BILLING_PROFILE,
+      ...(response.user.billingProfile ||
+        normalizedBillingProfile),
+    });
+  };
+
+  // ======================================================
   // PLACE ORDER
   // ======================================================
 
@@ -369,8 +545,7 @@ function Checkout() {
 
     if (submitting) return;
 
-    setError("");
-    setSuccessMessage("");
+    clearFeedback();
 
     if (cartItems.length === 0) {
       setError("Your cart is empty.");
@@ -384,9 +559,19 @@ function Checkout() {
       return;
     }
 
+    const billingError = validateBillingProfile();
+
+    if (billingError) {
+      setError(billingError);
+      return;
+    }
+
     const completeAddress = formatAddress(addressForm);
 
-    if (!completeAddress || completeAddress.length > 500) {
+    if (
+      !completeAddress ||
+      completeAddress.length > 500
+    ) {
       setError(
         "Your complete delivery address must not exceed 500 characters."
       );
@@ -396,19 +581,37 @@ function Checkout() {
     try {
       setSubmitting(true);
 
-      if (saveAddress && selectedAddress === "manual") {
+      // Save a new delivery address when requested.
+      if (
+        saveAddress &&
+        selectedAddress === "manual"
+      ) {
         await saveNewAddressToProfile();
       }
 
+      // Save B2B billing defaults when enabled.
+      if (useBusinessBilling) {
+        await saveBillingProfile();
+      }
+
+      // Existing backend checkout contract.
+      // Billing information is not currently accepted
+      // as part of the order snapshot.
       const response = await axiosClient.post(
         "/orders/checkout",
         {
-          shippingName: addressForm.recipientName.trim(),
-          shippingPhone: normalizePhone(addressForm.recipientPhone),
+          shippingName:
+            addressForm.recipientName.trim(),
+
+          shippingPhone: normalizePhone(
+            addressForm.recipientPhone
+          ),
+
           shippingAddress: completeAddress,
         }
       );
 
+      // Validate the actual response before navigating.
       if (
         !response.data ||
         !Array.isArray(response.data.orders) ||
@@ -426,7 +629,19 @@ function Checkout() {
         },
       });
     } catch (requestError) {
-      setError(getErrorMessage(requestError));
+      const serverMessage =
+        requestError?.response?.data?.message || "";
+
+      const restriction =
+        getCodRestrictionDetails(serverMessage);
+
+      if (restriction) {
+        setCodRestriction(restriction);
+        setError("");
+      } else {
+        setCodRestriction(null);
+        setError(getErrorMessage(requestError));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -463,6 +678,8 @@ function Checkout() {
       <Navbar />
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        {/* PAGE HEADER */}
+
         <div className="mb-8">
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#89958D]">
             <Link to="/" className="hover:text-[#1A2E26]">
@@ -471,7 +688,10 @@ function Checkout() {
 
             <span>/</span>
 
-            <Link to="/cart" className="hover:text-[#1A2E26]">
+            <Link
+              to="/cart"
+              className="hover:text-[#1A2E26]"
+            >
               Shopping Cart
             </Link>
 
@@ -495,9 +715,12 @@ function Checkout() {
           </p>
         </div>
 
+        {/* GENERAL FEEDBACK */}
+
         {error && (
           <div
             role="alert"
+            aria-live="assertive"
             className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
           >
             {error}
@@ -512,6 +735,8 @@ function Checkout() {
             {successMessage}
           </div>
         )}
+
+        {/* EMPTY CART */}
 
         {cartItems.length === 0 ? (
           <section className="rounded-2xl border border-dashed border-[#C7D5CA] bg-white px-5 py-16 text-center">
@@ -534,7 +759,10 @@ function Checkout() {
           <form onSubmit={handlePlaceOrder}>
             <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_380px]">
               <div className="space-y-6">
-                {/* DELIVERY ADDRESS */}
+
+                {/* ==================================================
+                    DELIVERY ADDRESS
+                ================================================== */}
 
                 <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 sm:p-7">
                   <div className="mb-6">
@@ -546,6 +774,8 @@ function Checkout() {
                       Select a saved address or enter a new delivery address.
                     </p>
                   </div>
+
+                  {/* SAVED ADDRESSES */}
 
                   {addresses.length > 0 && (
                     <div className="mb-6">
@@ -568,7 +798,9 @@ function Checkout() {
                             <button
                               key={address._id || index}
                               type="button"
-                              onClick={() => selectSavedAddress(index)}
+                              onClick={() =>
+                                selectSavedAddress(index)
+                              }
                               disabled={submitting}
                               className={`rounded-xl border p-4 text-left transition ${
                                 selected
@@ -578,7 +810,8 @@ function Checkout() {
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-sm font-bold text-[#20332B]">
-                                  {address.label || "Saved address"}
+                                  {address.label ||
+                                    "Saved address"}
                                 </span>
 
                                 <span
@@ -622,6 +855,8 @@ function Checkout() {
                     </div>
                   )}
 
+                  {/* NEW ADDRESS BUTTON */}
+
                   <button
                     type="button"
                     onClick={selectNewAddress}
@@ -634,6 +869,8 @@ function Checkout() {
                   >
                     + Enter a new delivery address
                   </button>
+
+                  {/* ADDRESS FIELDS */}
 
                   <div className="mt-6">
                     <div className="mb-4">
@@ -659,7 +896,10 @@ function Checkout() {
                           id="addressLabel"
                           value={addressForm.label}
                           onChange={(event) =>
-                            updateAddressField("label", event.target.value)
+                            updateAddressField(
+                              "label",
+                              event.target.value
+                            )
                           }
                           disabled={submitting}
                           className={inputClass}
@@ -737,7 +977,10 @@ function Checkout() {
                           type="text"
                           value={addressForm.division}
                           onChange={(event) =>
-                            updateAddressField("division", event.target.value)
+                            updateAddressField(
+                              "division",
+                              event.target.value
+                            )
                           }
                           required
                           disabled={submitting}
@@ -759,7 +1002,10 @@ function Checkout() {
                           type="text"
                           value={addressForm.district}
                           onChange={(event) =>
-                            updateAddressField("district", event.target.value)
+                            updateAddressField(
+                              "district",
+                              event.target.value
+                            )
                           }
                           required
                           disabled={submitting}
@@ -781,7 +1027,10 @@ function Checkout() {
                           type="text"
                           value={addressForm.area}
                           onChange={(event) =>
-                            updateAddressField("area", event.target.value)
+                            updateAddressField(
+                              "area",
+                              event.target.value
+                            )
                           }
                           required
                           disabled={submitting}
@@ -841,6 +1090,8 @@ function Checkout() {
                       </div>
                     </div>
 
+                    {/* SAVE ADDRESS */}
+
                     {selectedAddress === "manual" && (
                       <div className="mt-5 space-y-4 rounded-xl bg-[#F7F9F7] p-4">
                         <label className="flex items-start gap-3">
@@ -848,9 +1099,14 @@ function Checkout() {
                             type="checkbox"
                             checked={saveAddress}
                             onChange={(event) =>
-                              setSaveAddress(event.target.checked)
+                              setSaveAddress(
+                                event.target.checked
+                              )
                             }
-                            disabled={submitting || addresses.length >= 5}
+                            disabled={
+                              submitting ||
+                              addresses.length >= 5
+                            }
                             className="mt-1 h-4 w-4 accent-[#1A2E26]"
                           />
 
@@ -867,8 +1123,8 @@ function Checkout() {
 
                         {addresses.length >= 5 && (
                           <p className="text-xs text-amber-700">
-                            Your address book has reached its five-address limit.
-                            Remove an address before saving another.
+                            Your address book has reached its five-address
+                            limit. Remove an address before saving another.
                           </p>
                         )}
 
@@ -890,12 +1146,161 @@ function Checkout() {
                   </Link>
                 </section>
 
-                {/* COD PAYMENT */}
+                {/* ==================================================
+                    CORPORATE / B2B BILLING
+                ================================================== */}
+
+                <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 sm:p-7">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <h2 className="text-lg font-extrabold text-[#20332B]">
+                        Corporate / B2B Billing
+                      </h2>
+
+                      <p className="mt-1 text-sm text-[#68766F]">
+                        Save your business billing details for future use.
+                      </p>
+                    </div>
+
+                    <span className="rounded-full bg-[#F1F6F1] px-3 py-1 text-[10px] font-bold text-[#1A2E26]">
+                      Optional
+                    </span>
+                  </div>
+
+                  <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl bg-[#F7F9F7] p-4">
+                    <input
+                      type="checkbox"
+                      checked={useBusinessBilling}
+                      onChange={(event) => {
+                        setUseBusinessBilling(
+                          event.target.checked
+                        );
+                        clearFeedback();
+                      }}
+                      disabled={submitting}
+                      className="mt-1 h-4 w-4 accent-[#1A2E26]"
+                    />
+
+                    <span>
+                      <span className="block text-sm font-semibold text-[#20332B]">
+                        I am purchasing on behalf of a company
+                      </span>
+
+                      <span className="mt-1 block text-xs leading-5 text-[#89958D]">
+                        Enter your company name and BIN number.
+                      </span>
+                    </span>
+                  </label>
+
+                  {useBusinessBilling && (
+                    <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="companyName"
+                          className="mb-2 block text-xs font-semibold text-[#20332B]"
+                        >
+                          Company / Business Name *
+                        </label>
+
+                        <input
+                          id="companyName"
+                          type="text"
+                          value={billingProfile.companyName}
+                          onChange={(event) =>
+                            updateBillingField(
+                              "companyName",
+                              event.target.value
+                            )
+                          }
+                          maxLength={120}
+                          required
+                          disabled={submitting}
+                          placeholder="Enter company name"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="binNumber"
+                          className="mb-2 block text-xs font-semibold text-[#20332B]"
+                        >
+                          Business BIN Number *
+                        </label>
+
+                        <input
+                          id="binNumber"
+                          type="text"
+                          value={billingProfile.binNumber}
+                          onChange={(event) =>
+                            updateBillingField(
+                              "binNumber",
+                              event.target.value
+                            )
+                          }
+                          maxLength={30}
+                          required
+                          disabled={submitting}
+                          placeholder="Enter BIN number"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                        <p className="text-xs leading-5 text-amber-900">
+                          These details are saved to your customer billing
+                          profile. The current checkout API does not attach
+                          them to an individual order or generate a VAT
+                          invoice. This section stores your billing defaults
+                          for future use.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </section>
+
+                {/* ==================================================
+                    COD PAYMENT
+                ================================================== */}
 
                 <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 sm:p-7">
                   <h2 className="text-lg font-extrabold text-[#20332B]">
                     Payment Method
                   </h2>
+
+                  {/* COD RESTRICTION RESPONSE */}
+
+                  {codRestriction && (
+                    <div
+                      role="alert"
+                      aria-live="assertive"
+                      className="mb-5 mt-4 rounded-xl border border-red-200 bg-red-50 p-4"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700">
+                          <span className="text-lg font-bold">
+                            !
+                          </span>
+                        </div>
+
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-extrabold text-red-900">
+                            {codRestriction.title}
+                          </h3>
+
+                          <p className="mt-2 text-xs leading-5 text-red-800">
+                            {codRestriction.message}
+                          </p>
+
+                          <p className="mt-2 text-xs font-semibold leading-5 text-red-900">
+                            {codRestriction.action}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* COD OPTION */}
 
                   <div className="mt-4 flex items-center gap-4 rounded-xl border border-[#C7D5CA] bg-[#F4F6F4] p-4">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#1A2E26]">
@@ -917,7 +1322,11 @@ function Checkout() {
                     </span>
                   </div>
 
-                  {Number(customerMetrics.refusedCodOrders || 0) > 0 && (
+                  {/* REFUSED COD ACCOUNT NOTICE */}
+
+                  {Number(
+                    customerMetrics.refusedCodOrders || 0
+                  ) > 0 && (
                     <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
                       <p className="text-sm font-bold text-amber-900">
                         Cash on Delivery account notice
@@ -925,22 +1334,28 @@ function Checkout() {
 
                       <p className="mt-1 text-xs leading-5 text-amber-800">
                         Your account has{" "}
-                        {Number(customerMetrics.refusedCodOrders)} recorded
-                        refused COD order(s). LUTech checks your COD eligibility
-                        against the current platform rules when you place an
-                        order.
+                        {Number(
+                          customerMetrics.refusedCodOrders
+                        )}{" "}
+                        recorded refused COD order(s). LUTech checks
+                        your COD eligibility against the current
+                        platform rules when you place an order.
                       </p>
                     </div>
                   )}
 
                   <p className="mt-3 text-xs leading-5 text-[#89958D]">
-                    COD availability is subject to the platform's order-value
-                    and refused-order limits. The server performs the final
-                    eligibility check when you confirm your order.
+                    COD availability is subject to the platform's
+                    order-value and refused-order limits. Your COD
+                    eligibility is checked against the latest platform
+                    settings when you confirm your order. The server
+                    performs the final eligibility check.
                   </p>
                 </section>
 
-                {/* ORDER ITEMS */}
+                {/* ==================================================
+                    ORDER ITEMS
+                ================================================== */}
 
                 <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 sm:p-7">
                   <h2 className="text-lg font-extrabold text-[#20332B]">
@@ -981,10 +1396,16 @@ function Checkout() {
                           <p className="mt-2 text-xs text-[#68766F]">
                             Quantity: {item.quantity}
                           </p>
+
+                          <p className="mt-1 text-xs text-[#89958D]">
+                            Unit price: {formatPrice(item.price)}
+                          </p>
                         </div>
 
                         <p className="shrink-0 text-sm font-bold text-[#1A2E26]">
-                          {formatPrice(item.price * item.quantity)}
+                          {formatPrice(
+                            item.price * item.quantity
+                          )}
                         </p>
                       </div>
                     ))}
@@ -999,7 +1420,9 @@ function Checkout() {
                 </section>
               </div>
 
-              {/* ORDER SUMMARY */}
+              {/* ==================================================
+                  ORDER SUMMARY
+              ================================================== */}
 
               <aside className="overflow-hidden rounded-2xl border border-[#E5E9E5] bg-white lg:sticky lg:top-6">
                 <div className="bg-[#1A2E26] px-5 py-5 text-white">
@@ -1013,13 +1436,19 @@ function Checkout() {
                 </div>
 
                 <div className="space-y-4 p-5">
+                  {/* PRODUCT SUBTOTAL */}
+
                   <div className="flex justify-between gap-3 text-sm text-[#68766F]">
-                    <span>Products ({totalQuantity} items)</span>
+                    <span>
+                      Products ({totalQuantity} items)
+                    </span>
 
                     <span className="font-semibold text-[#20332B]">
                       {formatPrice(subtotal)}
                     </span>
                   </div>
+
+                  {/* SHIPPING */}
 
                   <div className="flex justify-between gap-3 text-sm text-[#68766F]">
                     <span>Shipping</span>
@@ -1029,10 +1458,12 @@ function Checkout() {
                     </span>
                   </div>
 
+                  {/* ESTIMATED TOTAL */}
+
                   <div className="border-t border-[#E5E9E5] pt-4">
                     <div className="flex items-center justify-between gap-3">
                       <span className="font-bold text-[#20332B]">
-                        Estimated Total
+                        Product Subtotal
                       </span>
 
                       <span className="text-xl font-extrabold text-[#1A2E26]">
@@ -1042,16 +1473,34 @@ function Checkout() {
 
                     <p className="mt-2 text-[11px] leading-5 text-[#89958D]">
                       This amount is the current product subtotal only.
-                      Shipping charges are not included because the existing
-                      checkout backend does not calculate or return courier
-                      fees. The server validates current prices, stock and COD
-                      limits when you place the order.
+                      Shipping charges are not included because the
+                      existing checkout backend does not calculate or
+                      return courier fees. The server validates current
+                      prices, stock and COD limits when you place the
+                      order.
                     </p>
                   </div>
 
+                  {/* PAYMENT SUMMARY */}
+
+                  <div className="rounded-xl bg-[#F4F6F4] p-4">
+                    <p className="text-xs font-bold text-[#20332B]">
+                      Payment method
+                    </p>
+
+                    <p className="mt-1 text-sm text-[#68766F]">
+                      Cash on Delivery
+                    </p>
+                  </div>
+
+                  {/* PLACE ORDER */}
+
                   <button
                     type="submit"
-                    disabled={submitting || cartItems.length === 0}
+                    disabled={
+                      submitting ||
+                      cartItems.length === 0
+                    }
                     className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#1A2E26] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#294438] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {submitting ? (
@@ -1065,9 +1514,16 @@ function Checkout() {
                   </button>
 
                   <p className="text-center text-[11px] leading-5 text-[#89958D]">
-                    By confirming, you agree to receive the order at the
-                    delivery address provided above.
+                    By confirming, you agree to receive the order
+                    at the delivery address provided above.
                   </p>
+
+                  <Link
+                    to="/cart"
+                    className="block text-center text-xs font-semibold text-[#1A2E26] underline underline-offset-4"
+                  >
+                    Back to shopping cart
+                  </Link>
                 </div>
               </aside>
             </div>
