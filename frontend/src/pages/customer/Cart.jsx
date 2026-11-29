@@ -18,13 +18,6 @@ function Cart() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  const [shippingName, setShippingName] = useState("");
-  const [shippingPhone, setShippingPhone] = useState("");
-  const [shippingAddress, setShippingAddress] = useState("");
-
-  const [submitting, setSubmitting] = useState(false);
-  const [orderResult, setOrderResult] = useState(null);
-
   // Load the authenticated customer's cart from MongoDB.
   useEffect(() => {
     let isMounted = true;
@@ -32,8 +25,7 @@ function Cart() {
     const fetchCart = async () => {
       const token = localStorage.getItem("token");
 
-      // Remove the previous local-only cart so it cannot be mistaken
-      // for the backend cart. The server cart is now the source of truth.
+      // The backend cart is the source of truth.
       localStorage.removeItem("cart");
 
       if (!token) {
@@ -48,14 +40,17 @@ function Cart() {
         const response = await axios.get(
           "http://localhost:5000/api/cart",
           {
-            headers: { Authorization: `Bearer ${token}` },
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
           }
         );
 
         const formattedItems = (response.data.items || [])
           .map((cartItem) => {
             const product =
-              cartItem.productId && typeof cartItem.productId === "object"
+              cartItem.productId &&
+              typeof cartItem.productId === "object"
                 ? cartItem.productId
                 : null;
 
@@ -63,12 +58,14 @@ function Cart() {
 
             const variant =
               product.variants?.find(
-                (item) => String(item._id) === String(cartItem.variantId)
+                (item) =>
+                  String(item._id) === String(cartItem.variantId)
               ) || null;
 
             const mainImage =
-              product.images?.find((image) => image.slot === "main") ||
-              product.images?.[0];
+              product.images?.find(
+                (image) => image.slot === "main"
+              ) || product.images?.[0];
 
             return {
               cartItemId: cartItem._id,
@@ -80,8 +77,12 @@ function Cart() {
                 : product.price ?? 0,
               image: mainImage?.url || product.image || "",
               quantity: Number(cartItem.quantity) || 1,
-              stockQuantity: Number(variant?.stockQuantity ?? 0),
-              maxOrderQuantity: Number(variant?.maxOrderQuantity || 99),
+              stockQuantity: Number(
+                variant?.stockQuantity ?? 0
+              ),
+              maxOrderQuantity: Number(
+                variant?.maxOrderQuantity || 99
+              ),
               variantLabel: variant?.attributes
                 ? Object.entries(variant.attributes)
                     .map(([key, value]) => `${key}: ${value}`)
@@ -103,7 +104,9 @@ function Cart() {
           );
         }
       } finally {
-        if (isMounted) setLoadingCart(false);
+        if (isMounted) {
+          setLoadingCart(false);
+        }
       }
     };
 
@@ -114,12 +117,18 @@ function Cart() {
     };
   }, []);
 
+  // Update product quantity.
   const updateQuantity = async (cartItemId, quantity) => {
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+    if (
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      quantity > 99
+    ) {
       return;
     }
 
     const token = localStorage.getItem("token");
+
     if (!token) {
       setError("Please log in to update your cart.");
       return;
@@ -127,29 +136,42 @@ function Cart() {
 
     try {
       setError("");
+
       const response = await axios.patch(
         `http://localhost:5000/api/cart/${cartItemId}`,
         { quantity },
-        { headers: { Authorization: `Bearer ${token}` } }
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
       );
 
       setCartItems((items) =>
         items.map((item) =>
           item.cartItemId === cartItemId
-            ? { ...item, quantity: response.data.item?.quantity ?? quantity }
+            ? {
+                ...item,
+                quantity:
+                  response.data.item?.quantity ?? quantity,
+              }
             : item
         )
       );
+
       setMessage("");
     } catch (err) {
       setError(
-        err.response?.data?.message || "Unable to update cart quantity."
+        err.response?.data?.message ||
+          "Unable to update cart quantity."
       );
     }
   };
 
+  // Remove a product from the cart.
   const removeItem = async (cartItemId) => {
     const token = localStorage.getItem("token");
+
     if (!token) {
       setError("Please log in to update your cart.");
       return;
@@ -157,22 +179,32 @@ function Cart() {
 
     try {
       setError("");
+
       await axios.delete(
         `http://localhost:5000/api/cart/${cartItemId}`,
-        { headers: { Authorization: `Bearer ${token}` } }
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
       );
 
       setCartItems((items) =>
-        items.filter((item) => item.cartItemId !== cartItemId)
+        items.filter(
+          (item) => item.cartItemId !== cartItemId
+        )
       );
+
       setMessage("");
     } catch (err) {
       setError(
-        err.response?.data?.message || "Unable to remove this item."
+        err.response?.data?.message ||
+          "Unable to remove this item."
       );
     }
   };
 
+  // Calculate subtotal.
   const subtotal = cartItems.reduce((total, item) => {
     const price = Number(item.price) || 0;
     const quantity = Number(item.quantity) || 0;
@@ -181,73 +213,10 @@ function Cart() {
   }, 0);
 
   const totalQuantity = cartItems.reduce(
-    (total, item) => total + (Number(item.quantity) || 0),
+    (total, item) =>
+      total + (Number(item.quantity) || 0),
     0
   );
-
-  const handleCheckout = async (e) => {
-    e.preventDefault();
-
-    if (submitting) return;
-
-    setMessage("");
-    setError("");
-    setOrderResult(null);
-
-    if (cartItems.length === 0) {
-      setError("Your cart is empty.");
-      return;
-    }
-
-    if (
-      !shippingName.trim() ||
-      !shippingPhone.trim() ||
-      !shippingAddress.trim()
-    ) {
-      setError("Please complete all shipping details.");
-      return;
-    }
-
-    const token = localStorage.getItem("token");
-
-    if (!token) {
-      setError("Please log in as a customer before checkout.");
-      return;
-    }
-
-    try {
-      setSubmitting(true);
-
-      const response = await axios.post(
-        "http://localhost:5000/api/orders/checkout",
-        {
-          shippingName: shippingName.trim(),
-          shippingPhone: shippingPhone.trim(),
-          shippingAddress: shippingAddress.trim(),
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      setOrderResult(response.data);
-
-      // Clear cart only after successful order creation.
-      setCartItems([]);
-
-      setMessage("Your order has been placed successfully!");
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-        "Unable to place your order. Please try again."
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   return (
     <div className="flex min-h-screen w-full min-w-0 flex-col overflow-x-clip bg-[#F4F6F4]">
@@ -258,11 +227,18 @@ function Cart() {
         {/* Page Heading */}
         <div className="mb-7 border-b border-[#DCE3DC] pb-5 sm:mb-10 sm:pb-6">
           <div className="mb-4 flex flex-wrap items-center gap-2 text-xs font-medium text-[#89958D]">
-            <Link to="/" className="transition hover:text-[#1A2E26]">
+            <Link
+              to="/"
+              className="transition hover:text-[#1A2E26]"
+            >
               Home
             </Link>
+
             <span>/</span>
-            <span className="text-[#1A2E26]">Shopping Cart</span>
+
+            <span className="text-[#1A2E26]">
+              Shopping Cart
+            </span>
           </div>
 
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -276,13 +252,14 @@ function Cart() {
               </h1>
 
               <p className="mt-2 text-sm text-[#68766F]">
-                Review your items before placing your order.
+                Review your items before proceeding to checkout.
               </p>
             </div>
 
             {cartItems.length > 0 && (
               <div className="shrink-0 rounded-full border border-[#D5DED7] bg-white px-4 py-2 text-xs font-semibold text-[#20332B] sm:text-sm">
-                {totalQuantity} {totalQuantity === 1 ? "item" : "items"}
+                {totalQuantity}{" "}
+                {totalQuantity === 1 ? "item" : "items"}
               </div>
             )}
           </div>
@@ -307,74 +284,14 @@ function Cart() {
           </div>
         )}
 
-        {/* Successful Order */}
-        {orderResult && (
-          <div className="mb-8 rounded-2xl border border-green-200 bg-white p-5 shadow-sm sm:p-7">
-            <div className="flex items-start gap-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  className="h-6 w-6"
-                  aria-hidden="true"
-                >
-                  <path d="m5 12 4 4L19 6" />
-                </svg>
-              </div>
-
-              <div className="min-w-0">
-                <h2 className="text-xl font-bold text-[#20332B]">
-                  Order placed successfully!
-                </h2>
-
-                <p className="mt-1 text-sm text-[#68766F]">
-                  Your Cash on Delivery order has been confirmed.
-                </p>
-
-                <p className="mt-3 text-sm font-semibold text-green-700">
-                  Total Orders: {orderResult.count}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-5 space-y-3">
-              {orderResult.orders?.map((order) => (
-                <div
-                  key={order._id}
-                  className="rounded-xl border border-[#E5E9E5] bg-[#F9FAF9] p-4 text-sm"
-                >
-                  <p className="break-all font-semibold text-[#20332B]">
-                    Order ID: {order._id}
-                  </p>
-
-                  <p className="mt-2 text-[#68766F]">
-                    Total: {formatPrice(order.totalAmount)}
-                  </p>
-
-                  <p className="text-[#68766F]">
-                    Payment: Cash on Delivery
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <Link
-              to="/products"
-              className="mt-6 inline-flex items-center justify-center rounded-lg bg-[#1A2E26] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#294438]"
-            >
-              Continue Shopping
-            </Link>
-          </div>
-        )}
-
-        {/* Cart Loading / Empty Cart */}
+        {/* Loading State */}
         {loadingCart ? (
           <div className="rounded-2xl border border-[#E5E9E5] bg-white px-5 py-16 text-center text-sm text-[#68766F]">
             Loading your cart...
           </div>
         ) : cartItems.length === 0 ? (
+
+          /* Empty Cart */
           <div className="rounded-2xl border border-dashed border-[#C7D5CA] bg-white px-5 py-16 text-center sm:py-20">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#E5EDE7] text-[#1A2E26]">
               <svg
@@ -396,8 +313,8 @@ function Cart() {
             </h2>
 
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#68766F]">
-              Looks like you haven't added anything yet. Explore our
-              collection and discover something you love.
+              Looks like you haven't added anything yet.
+              Explore our collection and discover something you love.
             </p>
 
             <Link
@@ -409,6 +326,8 @@ function Cart() {
             </Link>
           </div>
         ) : (
+
+          /* Cart Content */
           <div className="grid w-full min-w-0 grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-10">
 
             {/* Cart Items */}
@@ -420,7 +339,9 @@ function Cart() {
 
                 <span className="shrink-0 whitespace-nowrap text-xs font-medium text-[#89958D]">
                   {cartItems.length}{" "}
-                  {cartItems.length === 1 ? "product" : "products"}
+                  {cartItems.length === 1
+                    ? "product"
+                    : "products"}
                 </span>
               </div>
 
@@ -428,10 +349,11 @@ function Cart() {
                 {cartItems.map((item, index) => (
                   <article
                     key={item.cartItemId}
-                    className={`grid w-full min-w-0 grid-cols-[56px_minmax(0,1fr)] gap-2 overflow-hidden p-3 sm:flex sm:items-center sm:gap-5 sm:p-5 ${index !== cartItems.length - 1
-                      ? "border-b border-[#E5E9E5]"
-                      : ""
-                      }`}
+                    className={`grid w-full min-w-0 grid-cols-[56px_minmax(0,1fr)] gap-2 overflow-hidden p-3 sm:flex sm:items-center sm:gap-5 sm:p-5 ${
+                      index !== cartItems.length - 1
+                        ? "border-b border-[#E5E9E5]"
+                        : ""
+                    }`}
                   >
                     {/* Product Image */}
                     <Link
@@ -477,9 +399,12 @@ function Cart() {
                           )}
                         </div>
 
+                        {/* Remove Item */}
                         <button
                           type="button"
-                          onClick={() => removeItem(item.cartItemId)}
+                          onClick={() =>
+                            removeItem(item.cartItemId)
+                          }
                           aria-label={`Remove ${item.name} from cart`}
                           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#89958D] transition hover:bg-red-50 hover:text-red-600"
                         >
@@ -497,10 +422,9 @@ function Cart() {
                       </div>
 
                       {/* Quantity and Item Total */}
-
-                      {/* Quantity and Item Total */}
                       <div className="flex w-full min-w-0 flex-wrap items-end justify-between gap-x-3 gap-y-3">
-                        {/* Quantity */}
+
+                        {/* Quantity Controls */}
                         <div className="min-w-0 flex-1">
                           <span className="mb-1 hidden text-[10px] font-bold uppercase tracking-wider text-[#89958D] sm:block">
                             Quantity
@@ -510,7 +434,10 @@ function Cart() {
                             <button
                               type="button"
                               onClick={() =>
-                                updateQuantity(item.cartItemId, item.quantity - 1)
+                                updateQuantity(
+                                  item.cartItemId,
+                                  item.quantity - 1
+                                )
                               }
                               disabled={item.quantity <= 1}
                               aria-label={`Decrease quantity of ${item.name}`}
@@ -526,11 +453,18 @@ function Cart() {
                             <button
                               type="button"
                               onClick={() =>
-                                updateQuantity(item.cartItemId, item.quantity + 1)
+                                updateQuantity(
+                                  item.cartItemId,
+                                  item.quantity + 1
+                                )
                               }
                               disabled={
                                 item.quantity >=
-                                Math.min(item.stockQuantity, item.maxOrderQuantity, 99)
+                                Math.min(
+                                  item.stockQuantity,
+                                  item.maxOrderQuantity,
+                                  99
+                                )
                               }
                               aria-label={`Increase quantity of ${item.name}`}
                               className="flex h-8 w-8 items-center justify-center rounded-r-full text-[#20332B] hover:bg-[#EBF0EB] disabled:opacity-40 sm:h-9 sm:w-9"
@@ -549,17 +483,17 @@ function Cart() {
                           <p className="mt-1 whitespace-nowrap text-sm font-extrabold text-[#1A2E26] sm:text-lg">
                             {formatPrice(
                               (Number(item.price) || 0) *
-                              (Number(item.quantity) || 0)
+                                (Number(item.quantity) || 0)
                             )}
                           </p>
                         </div>
                       </div>
-
                     </div>
                   </article>
                 ))}
               </div>
 
+              {/* Continue Shopping */}
               <Link
                 to="/products"
                 className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#1A2E26] transition hover:text-[#B9533B]"
@@ -571,6 +505,8 @@ function Cart() {
 
             {/* Order Summary */}
             <aside className="w-full min-w-0 overflow-hidden rounded-2xl border border-[#E5E9E5] bg-white shadow-sm lg:sticky lg:top-6">
+
+              {/* Summary Header */}
               <div className="bg-[#1A2E26] px-5 py-5 text-white sm:px-6">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#E9B5A6]">
                   Your order
@@ -586,6 +522,7 @@ function Cart() {
               </div>
 
               <div className="p-4 sm:p-6">
+
                 {/* Price Details */}
                 <h3 className="text-sm font-bold text-[#20332B]">
                   Price Details
@@ -593,7 +530,9 @@ function Cart() {
 
                 <div className="mt-5 space-y-4">
                   <div className="flex min-w-0 items-center justify-between gap-2 text-sm text-[#68766F]">
-                    <span>Products ({totalQuantity} items)</span>
+                    <span>
+                      Products ({totalQuantity} items)
+                    </span>
 
                     <span className="shrink-0 font-semibold text-[#20332B]">
                       {formatPrice(subtotal)}
@@ -604,7 +543,7 @@ function Cart() {
                     <span>Shipping</span>
 
                     <span className="shrink-0 text-xs font-medium text-[#89958D] sm:text-sm">
-                      Calculated later
+                      Calculated at checkout
                     </span>
                   </div>
 
@@ -620,7 +559,9 @@ function Cart() {
                     </div>
 
                     <p className="mt-2 text-[11px] leading-5 text-[#89958D]">
-                      Shipping charges, if applicable, are not included.
+                      This is an estimated subtotal. Shipping charges,
+                      applicable discounts, and final order pricing
+                      are confirmed during checkout.
                     </p>
                   </div>
                 </div>
@@ -637,7 +578,13 @@ function Cart() {
                         className="h-5 w-5"
                         aria-hidden="true"
                       >
-                        <rect x="2" y="5" width="20" height="14" rx="2" />
+                        <rect
+                          x="2"
+                          y="5"
+                          width="20"
+                          height="14"
+                          rx="2"
+                        />
                         <path d="M2 10h20M6 15h4" />
                       </svg>
                     </div>
@@ -654,108 +601,34 @@ function Cart() {
                   </div>
                 </div>
 
-                {/* Delivery Information */}
-                <form
-                  onSubmit={handleCheckout}
-                  className="mt-7 space-y-4"
-                >
+                {/* Checkout Navigation */}
+                <div className="mt-7 space-y-4">
                   <div className="border-b border-[#E5E9E5] pb-3">
                     <h3 className="text-base font-bold text-[#20332B]">
                       Delivery Information
                     </h3>
 
-                    <p className="mt-1 text-xs text-[#89958D]">
-                      Where should we deliver your order?
+                    <p className="mt-1 text-xs leading-5 text-[#89958D]">
+                      Your saved addresses and delivery details
+                      can be selected or entered on the checkout page.
                     </p>
                   </div>
 
-                  <div>
-                    <label
-                      htmlFor="shippingName"
-                      className="mb-2 block text-xs font-semibold text-[#20332B]"
-                    >
-                      Full Name *
-                    </label>
-
-                    <input
-                      id="shippingName"
-                      type="text"
-                      value={shippingName}
-                      onChange={(e) => setShippingName(e.target.value)}
-                      placeholder="Enter your full name"
-                      required
-                      maxLength={100}
-                      disabled={submitting}
-                      className="w-full min-w-0 rounded-lg border border-[#E5E9E5] bg-[#F9FAF9] px-3 py-3 text-sm text-[#20332B] outline-none transition placeholder:text-[#A0AAA3] focus:border-[#1A2E26] focus:bg-white focus:ring-4 focus:ring-[#1A2E26]/10 disabled:opacity-60"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="shippingPhone"
-                      className="mb-2 block text-xs font-semibold text-[#20332B]"
-                    >
-                      Phone Number *
-                    </label>
-
-                    <input
-                      id="shippingPhone"
-                      type="tel"
-                      value={shippingPhone}
-                      onChange={(e) => setShippingPhone(e.target.value)}
-                      placeholder="Enter your phone number"
-                      required
-                      maxLength={20}
-                      disabled={submitting}
-                      className="w-full min-w-0 rounded-lg border border-[#E5E9E5] bg-[#F9FAF9] px-3 py-3 text-sm text-[#20332B] outline-none transition placeholder:text-[#A0AAA3] focus:border-[#1A2E26] focus:bg-white focus:ring-4 focus:ring-[#1A2E26]/10 disabled:opacity-60"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="shippingAddress"
-                      className="mb-2 block text-xs font-semibold text-[#20332B]"
-                    >
-                      Delivery Address *
-                    </label>
-
-                    <textarea
-                      id="shippingAddress"
-                      value={shippingAddress}
-                      onChange={(e) => setShippingAddress(e.target.value)}
-                      placeholder="Enter your complete delivery address"
-                      rows={3}
-                      required
-                      maxLength={500}
-                      disabled={submitting}
-                      className="w-full min-w-0 resize-y rounded-lg border border-[#E5E9E5] bg-[#F9FAF9] px-3 py-3 text-sm text-[#20332B] outline-none transition placeholder:text-[#A0AAA3] focus:border-[#1A2E26] focus:bg-white focus:ring-4 focus:ring-[#1A2E26]/10 disabled:opacity-60"
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={submitting || cartItems.length === 0}
-                    className="group flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#1A2E26] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#294438] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B9533B] disabled:cursor-not-allowed disabled:opacity-60"
+                  <Link
+                    to="/checkout"
+                    className="group flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#1A2E26] px-4 py-3 text-sm font-bold text-white no-underline shadow-sm transition hover:bg-[#294438] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B9533B]"
                   >
-                    {submitting ? (
-                      <>
-                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                        Placing Order...
-                      </>
-                    ) : (
-                      <>
-                        Place Order
-                        <span className="transition-transform group-hover:translate-x-1">
-                          →
-                        </span>
-                      </>
-                    )}
-                  </button>
+                    Proceed to Checkout
+
+                    <span className="transition-transform group-hover:translate-x-1">
+                      →
+                    </span>
+                  </Link>
 
                   <p className="text-center text-[11px] leading-5 text-[#89958D]">
-                    Payment will be collected upon delivery.
+                    Payment method: Cash on Delivery.
                   </p>
-                </form>
+                </div>
               </div>
             </aside>
           </div>

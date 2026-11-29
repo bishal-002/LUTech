@@ -27,6 +27,7 @@ import CustomerWishlist from "./pages/customer/CustomerWishlist";
 import CustomerAccountDashboard from "./pages/customer/CustomerAccountDashboard";
 import CustomerAddressBook from "./pages/customer/CustomerAddressBook";
 import CustomerMyGear from "./pages/customer/CustomerMyGear";
+import Checkout from "./pages/customer/Checkout";
 
 // Seller Pages
 import SellerHome from "./pages/seller/SellerHome";
@@ -193,6 +194,7 @@ function App() {
             <Route path="/account" element={<CustomerAccountDashboard />} />
             <Route path="/account/addresses" element={<CustomerAddressBook />} />
             <Route path="/account/my-gear" element={<CustomerMyGear />} />
+            <Route path="/checkout" element={<Checkout />} />
           </Route>
         </Route>
 
