@@ -1,7 +1,10 @@
 
 import axiosClient from "../api/axiosClient";
 
-// Public products
+// ======================================================
+// PUBLIC PRODUCTS
+// ======================================================
+
 export const getProducts = async (config = {}) => {
   const response = await axiosClient.get("/products", config);
   return response.data;
@@ -12,7 +15,51 @@ export const getProductById = async (id) => {
   return response.data;
 };
 
-// Seller products
+// ======================================================
+// DEVICE CATALOGUE
+// ======================================================
+
+export const getCatalogDevices = async (params = {}) => {
+  const response = await axiosClient.get("/catalog/devices", {
+    params,
+  });
+
+  return response.data;
+};
+
+export const getCatalogDeviceById = async (id) => {
+  const response = await axiosClient.get(`/catalog/devices/${id}`);
+  return response.data;
+};
+
+// ======================================================
+// PRODUCT COMPATIBILITY
+// ======================================================
+
+export const getProductCompatibility = async (productId) => {
+  const response = await axiosClient.get(
+    `/products/${productId}/compatibility`
+  );
+
+  return response.data;
+};
+
+export const getCompatibleProducts = async (
+  deviceId,
+  config = {}
+) => {
+  const response = await axiosClient.get(
+    `/products/compatible/${deviceId}`,
+    config
+  );
+
+  return response.data;
+};
+
+// ======================================================
+// SELLER PRODUCTS
+// ======================================================
+
 export const getMyProducts = async (config = {}) => {
   const response = await axiosClient.get("/products/mine", config);
   return response.data;
@@ -33,7 +80,10 @@ export const deleteProduct = async (id) => {
   return response.data;
 };
 
-// Product media uploads
+// ======================================================
+// PRODUCT MEDIA UPLOADS
+// ======================================================
+
 export const uploadProductImage = async (file, slot) => {
   const formData = new FormData();
   formData.append("image", file);
@@ -71,7 +121,10 @@ export const uploadProductVerificationProof = async (id, file) => {
   return response.data;
 };
 
-// Seller catalog
+// ======================================================
+// SELLER CATALOG
+// ======================================================
+
 export const getSellerMasterBrands = async () => {
   const response = await axiosClient.get("/catalog/seller/master-brands");
   return response.data;
