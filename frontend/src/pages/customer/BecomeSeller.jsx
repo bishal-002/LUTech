@@ -80,18 +80,53 @@ function formatDate(value) {
   });
 }
 
+function getRequestError(err) {
+  const status = err.response?.status;
+  const serverMessage = err.response?.data?.message;
+
+  if (serverMessage) return serverMessage;
+
+  if (err.code === "ERR_NETWORK") {
+    return "Cannot connect to the LUTech API. Check your backend URL, server connection and CORS configuration.";
+  }
+
+  if (err.code === "ECONNABORTED") {
+    return "The LUTech API request timed out. Please try again.";
+  }
+
+  if (status === 404) {
+    return "The seller application API endpoint was not found. Check that the backend is running the correct routes.";
+  }
+
+  if (status === 403) {
+    return "Your account does not currently have permission to access seller applications.";
+  }
+
+  if (status === 500) {
+    return "The server encountered an error while retrieving your seller application. Check the backend terminal for details.";
+  }
+
+  return err.message || "Unable to retrieve your seller application.";
+}
+
 function BecomeSeller() {
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState(INITIAL_FORM);
+
   const [sellerStatus, setSellerStatus] = useState("loading");
-  const [verificationStatus, setVerificationStatus] = useState("not_submitted");
+  const [verificationStatus, setVerificationStatus] =
+    useState("not_submitted");
+
   const [application, setApplication] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  const [diagnostic, setDiagnostic] = useState(null);
 
   const synchronizeSellerSession = useCallback(() => {
     try {
@@ -110,26 +145,36 @@ function BecomeSeller() {
       );
 
       window.dispatchEvent(new Event("lutech:auth-changed"));
-    } catch {
-      // The next authenticated request will refresh the session.
+    } catch (err) {
+      console.error("Seller session synchronization error:", err);
     }
   }, []);
 
   const loadApplication = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    setDiagnostic(null);
+
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      setLoading(false);
+      navigate("/login", { replace: true });
+      return;
+    }
+
     try {
-      setLoading(true);
-      setError("");
-
-      if (!localStorage.getItem("token")) {
-        navigate("/login", { replace: true });
-        return;
-      }
-
       const response = await axiosClient.get(
         "/users/seller-application"
       );
 
       const data = response.data;
+
+      if (!data || typeof data !== "object") {
+        throw new Error(
+          "The server returned an invalid seller application response."
+        );
+      }
 
       const currentSellerStatus =
         data.sellerStatus || "not_applicable";
@@ -139,6 +184,7 @@ function BecomeSeller() {
 
       setSellerStatus(currentSellerStatus);
       setVerificationStatus(currentVerificationStatus);
+
       setApplication(data.application || null);
 
       setFormData({
@@ -155,22 +201,40 @@ function BecomeSeller() {
       ) {
         synchronizeSellerSession();
         navigate("/seller/dashboard", { replace: true });
+        return;
       }
     } catch (err) {
+      const requestUrl = err.config?.baseURL
+        ? `${err.config.baseURL}${err.config.url || ""}`
+        : err.config?.url || "Unknown URL";
+
+      const details = {
+        message: err.message,
+        code: err.code || null,
+        requestUrl,
+        method: err.config?.method || "GET",
+        status: err.response?.status || null,
+        response: err.response?.data || null,
+      };
+
+      console.error(
+        "Become Seller API diagnostic:",
+        details
+      );
+
+      setDiagnostic(details);
+
       if (err.response?.status === 401) {
         localStorage.removeItem("token");
         localStorage.removeItem("userInfo");
 
         window.dispatchEvent(new Event("lutech:auth-changed"));
+
         navigate("/login", { replace: true });
         return;
       }
 
-      setError(
-        err.response?.data?.message ||
-          "Unable to retrieve your seller application."
-      );
-
+      setError(getRequestError(err));
       setSellerStatus("error");
     } finally {
       setLoading(false);
@@ -212,15 +276,23 @@ function BecomeSeller() {
       );
 
       setMessage(
-        response.data.message ||
+        response.data?.message ||
           "Your seller application has been submitted."
       );
 
       await loadApplication();
     } catch (err) {
+      console.error("Seller application submission error:", {
+        message: err.message,
+        code: err.code,
+        status: err.response?.status,
+        response: err.response?.data,
+        url: err.config?.url,
+      });
+
       setError(
         err.response?.data?.message ||
-          "Unable to submit your seller application."
+          getRequestError(err)
       );
     } finally {
       setSubmitting(false);
@@ -234,14 +306,17 @@ function BecomeSeller() {
   const canSubmitApplication =
     sellerStatus === "not_applicable" || isRejected;
 
-  const kycSubmitted = verificationStatus === "pending_review";
-  const kycApproved = verificationStatus === "approved";
-  const kycRejected = verificationStatus === "rejected";
+  const kycSubmitted =
+    verificationStatus === "pending_review";
+
+  const kycApproved =
+    verificationStatus === "approved";
+
+  const kycRejected =
+    verificationStatus === "rejected";
 
   const showKycAction =
-    isPending &&
-    !kycSubmitted &&
-    !kycApproved;
+    isPending && !kycSubmitted && !kycApproved;
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-[#F4F6F4]">
@@ -253,12 +328,18 @@ function BecomeSeller() {
           <Link to="/" className="hover:text-[#1A2E26]">
             Home
           </Link>
+
           <span>/</span>
+
           <Link to="/account" className="hover:text-[#1A2E26]">
             My Account
           </Link>
+
           <span>/</span>
-          <span className="text-[#1A2E26]">Become a Seller</span>
+
+          <span className="text-[#1A2E26]">
+            Become a Seller
+          </span>
         </div>
 
         {/* Header */}
@@ -278,7 +359,7 @@ function BecomeSeller() {
           </p>
         </section>
 
-        {/* Feedback */}
+        {/* Success message */}
         {message && (
           <div
             role="status"
@@ -288,6 +369,7 @@ function BecomeSeller() {
           </div>
         )}
 
+        {/* General error */}
         {error && sellerStatus !== "error" && (
           <div
             role="alert"
@@ -301,6 +383,7 @@ function BecomeSeller() {
         {loading && (
           <div className="rounded-2xl border border-[#E5E9E5] bg-white px-5 py-16 text-center shadow-sm">
             <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-[#E5EDE7] border-t-[#1A2E26]" />
+
             <p className="mt-4 text-sm font-medium text-[#68766F]">
               Loading your seller application...
             </p>
@@ -309,7 +392,7 @@ function BecomeSeller() {
 
         {/* Loading error */}
         {!loading && sellerStatus === "error" && (
-          <div className="rounded-2xl border border-red-200 bg-white p-7 shadow-sm">
+          <div className="rounded-2xl border border-red-200 bg-white p-6 shadow-sm sm:p-7">
             <div className="flex items-start gap-4">
               <StatusIcon status="error" />
 
@@ -322,13 +405,89 @@ function BecomeSeller() {
                   {error}
                 </p>
 
-                <button
-                  type="button"
-                  onClick={loadApplication}
-                  className="mt-5 rounded-lg bg-[#1A2E26] px-5 py-3 text-sm font-bold text-white hover:bg-[#294438]"
-                >
-                  Try Again
-                </button>
+                {diagnostic && (
+                  <div className="mt-5 rounded-xl border border-[#E5E9E5] bg-[#F8FAF8] p-4">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#20332B]">
+                      API Diagnostic Information
+                    </h3>
+
+                    <div className="mt-3 space-y-2 text-xs text-[#68766F]">
+                      <p className="break-all">
+                        <strong className="text-[#20332B]">
+                          Request URL:
+                        </strong>{" "}
+                        {diagnostic.requestUrl}
+                      </p>
+
+                      <p>
+                        <strong className="text-[#20332B]">
+                          Method:
+                        </strong>{" "}
+                        {diagnostic.method}
+                      </p>
+
+                      <p>
+                        <strong className="text-[#20332B]">
+                          HTTP Status:
+                        </strong>{" "}
+                        {diagnostic.status ?? "No response"}
+                      </p>
+
+                      <p>
+                        <strong className="text-[#20332B]">
+                          Error Code:
+                        </strong>{" "}
+                        {diagnostic.code || "Not provided"}
+                      </p>
+
+                      <p className="break-all">
+                        <strong className="text-[#20332B]">
+                          Error:
+                        </strong>{" "}
+                        {diagnostic.message}
+                      </p>
+
+                      {diagnostic.response && (
+                        <div>
+                          <p className="mb-1 font-bold text-[#20332B]">
+                            Server Response:
+                          </p>
+
+                          <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-white p-3 text-[11px]">
+                            {JSON.stringify(
+                              diagnostic.response,
+                              null,
+                              2
+                            )}
+                          </pre>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div className="mt-5 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={loadApplication}
+                    className="rounded-lg bg-[#1A2E26] px-5 py-3 text-sm font-bold text-white hover:bg-[#294438]"
+                  >
+                    Try Again
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      console.log(
+                        "Become Seller diagnostic:",
+                        diagnostic
+                      );
+                    }}
+                    className="rounded-lg border border-[#DCE3DC] px-5 py-3 text-sm font-bold text-[#20332B] hover:bg-[#F4F6F4]"
+                  >
+                    Log Diagnostic
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -371,6 +530,7 @@ function BecomeSeller() {
                   <p className="text-xs font-medium text-[#89958D]">
                     Store Name
                   </p>
+
                   <p className="mt-1 break-words text-sm font-bold text-[#20332B]">
                     {formData.storeName || "Not provided"}
                   </p>
@@ -380,6 +540,7 @@ function BecomeSeller() {
                   <p className="text-xs font-medium text-[#89958D]">
                     Application Submitted
                   </p>
+
                   <p className="mt-1 text-sm font-bold text-[#20332B]">
                     {formatDate(application?.submittedAt)}
                   </p>
@@ -389,6 +550,7 @@ function BecomeSeller() {
                   <p className="text-xs font-medium text-[#89958D]">
                     Application Status
                   </p>
+
                   <p className="mt-1 text-sm font-bold capitalize text-amber-700">
                     {sellerStatus.replaceAll("_", " ")}
                   </p>
@@ -398,6 +560,7 @@ function BecomeSeller() {
                   <p className="text-xs font-medium text-[#89958D]">
                     KYC Status
                   </p>
+
                   <p className="mt-1 text-sm font-bold capitalize text-[#20332B]">
                     {verificationStatus.replaceAll("_", " ")}
                   </p>
@@ -412,10 +575,10 @@ function BecomeSeller() {
                     </h3>
 
                     <p className="mt-2 max-w-2xl text-sm leading-6 text-[#68766F]">
-                      Complete your personal details, business information,
-                      identity documents and required phone verification.
-                      You must submit your KYC before the Admin team can
-                      complete the review.
+                      Complete your personal details, business
+                      information, identity documents and required
+                      phone verification. You must submit your KYC
+                      before the Admin team can complete the review.
                     </p>
 
                     <Link
@@ -434,9 +597,9 @@ function BecomeSeller() {
                     </h3>
 
                     <p className="mt-2 text-sm leading-6 text-[#68766F]">
-                      Your documents are awaiting administrator review.
-                      You can revisit the verification page to check the
-                      information you submitted.
+                      Your documents are awaiting administrator
+                      review. You can revisit the verification page
+                      to check the information you submitted.
                     </p>
 
                     <Link
@@ -455,9 +618,9 @@ function BecomeSeller() {
                     </h3>
 
                     <p className="mt-2 text-sm leading-6 text-[#68766F]">
-                      Your verification was not approved. Review the
-                      administrator feedback and update your KYC details
-                      before submitting again.
+                      Your verification was not approved. Review
+                      the administrator feedback and update your
+                      KYC details before submitting again.
                     </p>
 
                     <Link
@@ -529,9 +692,10 @@ function BecomeSeller() {
                 </h2>
 
                 <p className="mt-2 text-sm leading-6 text-[#68766F]">
-                  Your seller account is currently suspended. You cannot
-                  submit another seller application while this status
-                  remains active. Please contact LUTech support.
+                  Your seller account is currently suspended. You
+                  cannot submit another seller application while
+                  this status remains active. Please contact
+                  LUTech support.
                 </p>
               </div>
             </div>
@@ -552,8 +716,8 @@ function BecomeSeller() {
 
                 <p className="mt-2 text-sm leading-6 text-[#68766F]">
                   Provide accurate information about your business.
-                  After submitting this form, you will be directed to
-                  seller verification.
+                  After submitting this form, you will be directed
+                  to seller verification.
                 </p>
               </div>
 
@@ -670,7 +834,9 @@ function BecomeSeller() {
                   disabled={submitting}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#1A2E26] px-6 py-3.5 text-sm font-bold text-white transition hover:bg-[#294438] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:min-w-[220px]"
                 >
-                  {submitting ? "Submitting..." : "Submit Application →"}
+                  {submitting
+                    ? "Submitting..."
+                    : "Submit Application →"}
                 </button>
 
                 <p className="mt-3 text-xs leading-5 text-[#89958D]">
@@ -693,7 +859,8 @@ function BecomeSeller() {
                     {
                       number: "1",
                       title: "Submit Application",
-                      description: "Provide your store and business details.",
+                      description:
+                        "Provide your store and business details.",
                     },
                     {
                       number: "2",
@@ -739,9 +906,9 @@ function BecomeSeller() {
                 </h3>
 
                 <p className="mt-2 text-xs leading-6 text-[#68766F]">
-                  Your seller application and KYC documents are reviewed
-                  separately. Keep your business information accurate
-                  and submit clear, valid documents.
+                  Your seller application and KYC documents are
+                  reviewed separately. Keep your business information
+                  accurate and submit clear, valid documents.
                 </p>
               </div>
             </aside>
