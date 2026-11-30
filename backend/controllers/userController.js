@@ -1825,13 +1825,26 @@ const applyToBecomeSeller = async (req, res) => {
 
 // ======================================================
 // GET SELLER APPLICATION STATUS
-// ======================================================
 
 const getSellerApplicationStatus = async (req, res) => {
   try {
-    const user = await User.findById(req.user._id).select(
-      "role sellerStatus verificationStatus sellerApplication storeName storeDescription storePhone storeAddress +sellerApplication.reviewNote"
-    );
+    const user = await User.findById(req.user._id)
+      .select(
+        [
+          "role",
+          "sellerStatus",
+          "verificationStatus",
+          "storeName",
+          "storeDescription",
+          "storePhone",
+          "storeAddress",
+          "sellerApplication.reason",
+          "sellerApplication.submittedAt",
+          "sellerApplication.reviewedAt",
+        ].join(" ")
+      )
+      .select("+sellerApplication.reviewNote")
+      .lean();
 
     if (!user) {
       return res.status(404).json({
@@ -1839,21 +1852,23 @@ const getSellerApplicationStatus = async (req, res) => {
       });
     }
 
-    const application = user.sellerApplication
-      ? {
-        reason: user.sellerApplication.reason,
-        submittedAt: user.sellerApplication.submittedAt,
-        reviewedAt: user.sellerApplication.reviewedAt,
-        reviewNote: user.sellerApplication.reviewNote,
-      }
-      : null;
+    const sellerApplication = user.sellerApplication || null;
 
     return res.status(200).json({
       role: user.role,
       sellerStatus: user.sellerStatus || "not_applicable",
       verificationStatus:
         user.verificationStatus || "not_submitted",
-      application,
+
+      application: sellerApplication
+        ? {
+          reason: sellerApplication.reason || "",
+          submittedAt: sellerApplication.submittedAt || null,
+          reviewedAt: sellerApplication.reviewedAt || null,
+          reviewNote: sellerApplication.reviewNote || "",
+        }
+        : null,
+
       store: {
         storeName: user.storeName || "",
         storeDescription: user.storeDescription || "",
@@ -1862,7 +1877,10 @@ const getSellerApplicationStatus = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Get seller application status error:", error);
+    console.error(
+      "Get seller application status error:",
+      error
+    );
 
     return sendServerError(
       res,
@@ -1870,6 +1888,7 @@ const getSellerApplicationStatus = async (req, res) => {
     );
   }
 };
+
 
 // ======================================================
 // EXPORT CONTROLLERS
