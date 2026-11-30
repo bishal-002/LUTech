@@ -69,9 +69,9 @@ function Register() {
 
     if (
       formData.name.trim().length < 2 ||
-      formData.name.trim().length > 100
+      formData.name.trim().length > 80
     ) {
-      setError("Name must contain 2–100 characters.");
+      setError("Name must contain 2–80 characters.");
       return false;
     }
 
@@ -259,7 +259,7 @@ function Register() {
               value={formData.name}
               onChange={handleChange}
               minLength={2}
-              maxLength={100}
+              maxLength={80}
               required
               className={inputClass}
             />
