@@ -204,6 +204,10 @@ function App() {
             <Route path="/my-orders" element={<CustomerOrders />} />
             <Route path="/wishlist" element={<CustomerWishlist />} />
             <Route path="/become-seller" element={<BecomeSeller />} />
+            <Route
+              path="/account/become-seller"
+              element={<BecomeSeller />}
+            />
             <Route path="/account" element={<CustomerAccountDashboard />} />
             <Route
               path="/account/addresses"
