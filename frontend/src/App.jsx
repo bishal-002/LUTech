@@ -31,6 +31,9 @@ import Checkout from "./pages/customer/Checkout";
 import CustomerOrderDetails from "./pages/customer/CustomerOrderDetails";
 import OrderConfirmation from "./pages/customer/OrderConfirmation";
 import CustomerNotificationPreferences from "./pages/customer/CustomerNotificationPreferences";
+import CustomerDisputes from "./pages/customer/CustomerDisputes";
+import CustomerDisputeCreate from "./pages/customer/CustomerDisputeCreate";
+import CustomerDisputeDetails from "./pages/customer/CustomerDisputeDetails";
 
 // Seller Pages
 import SellerHome from "./pages/seller/SellerHome";
@@ -222,6 +225,20 @@ function App() {
             <Route
               path="/account/notifications"
               element={<CustomerNotificationPreferences />}
+            />
+            <Route
+              path="/account/returns-disputes"
+              element={<CustomerDisputes />}
+            />
+
+            <Route
+              path="/account/disputes/new"
+              element={<CustomerDisputeCreate />}
+            />
+
+            <Route
+              path="/account/disputes/:disputeId"
+              element={<CustomerDisputeDetails />}
             />
           </Route>
         </Route>

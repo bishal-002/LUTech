@@ -81,6 +81,7 @@ function Navbar() {
     { label: "Address Book", path: "/account/addresses" },
     { label: "My Gear", path: "/account/my-gear" },
     { label: "Notifications", path: "/account/notifications" },
+    { label: "Returns & Disputes", path: "/account/returns-disputes" },
     { label: "My Orders", path: "/my-orders" },
     { label: "Wishlist", path: "/wishlist" },
     { label: "Cart", path: "/cart" },
