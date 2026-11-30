@@ -1,9 +1,7 @@
-
 import axiosClient from "../api/axiosClient";
 
 // ======================================================
 // GET USER PROFILE
-// GET /api/users/profile/:id
 // ======================================================
 
 export const getUserProfile = async (id) => {
@@ -16,13 +14,9 @@ export const getUserProfile = async (id) => {
 
 // ======================================================
 // UPDATE USER PROFILE
-// PUT /api/users/profile/:id
 // ======================================================
 
-export const updateUserProfile = async (
-  id,
-  userData
-) => {
+export const updateUserProfile = async (id, userData) => {
   const response = await axiosClient.put(
     `/users/profile/${id}`,
     userData
@@ -33,7 +27,6 @@ export const updateUserProfile = async (
 
 // ======================================================
 // DELETE USER PROFILE
-// DELETE /api/users/profile/:id
 // ======================================================
 
 export const deleteUserProfile = async (id) => {
@@ -46,7 +39,6 @@ export const deleteUserProfile = async (id) => {
 
 // ======================================================
 // GET CUSTOMER PROFILE
-// GET /api/users/customer/profile
 // ======================================================
 
 export const getCustomerProfile = async () => {
@@ -59,12 +51,9 @@ export const getCustomerProfile = async () => {
 
 // ======================================================
 // UPDATE CUSTOMER PROFILE
-// PUT /api/users/customer/profile
 // ======================================================
 
-export const updateCustomerProfile = async (
-  profileData
-) => {
+export const updateCustomerProfile = async (profileData) => {
   const response = await axiosClient.put(
     "/users/customer/profile",
     profileData
@@ -74,14 +63,19 @@ export const updateCustomerProfile = async (
 };
 
 // ======================================================
-// ADD PRODUCT TO WISHLIST
-// POST /api/users/customer/wishlist
+// ADD PRODUCT / VARIANT TO WISHLIST
 // ======================================================
 
-export const addToWishlist = async (productId) => {
+export const addToWishlist = async (
+  productId,
+  variantSku = ""
+) => {
   const response = await axiosClient.post(
     "/users/customer/wishlist",
-    { productId }
+    {
+      productId,
+      variantSku,
+    }
   );
 
   return response.data;
@@ -89,7 +83,7 @@ export const addToWishlist = async (productId) => {
 
 // ======================================================
 // REMOVE PRODUCT FROM WISHLIST
-// DELETE /api/users/customer/wishlist/:productId
+// Note: Backend removes all saved variants for this product.
 // ======================================================
 
 export const removeFromWishlist = async (productId) => {
@@ -101,8 +95,7 @@ export const removeFromWishlist = async (productId) => {
 };
 
 // ======================================================
-// ADD PRICE ALERT
-// POST /api/users/customer/price-alerts
+// ADD OR UPDATE PRICE / RESTOCK ALERT
 // ======================================================
 
 export const addPriceAlert = async (alertData) => {
@@ -115,8 +108,8 @@ export const addPriceAlert = async (alertData) => {
 };
 
 // ======================================================
-// REMOVE PRICE ALERT
-// DELETE /api/users/customer/price-alerts/:productId
+// REMOVE PRICE ALERTS FOR A PRODUCT
+// Note: Backend removes all alerts for this product.
 // ======================================================
 
 export const removePriceAlert = async (productId) => {
@@ -129,7 +122,6 @@ export const removePriceAlert = async (productId) => {
 
 // ======================================================
 // ADD RECENTLY VIEWED PRODUCT
-// POST /api/users/customer/recently-viewed
 // ======================================================
 
 export const addRecentlyViewed = async (productId) => {

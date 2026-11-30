@@ -32,6 +32,39 @@ const getProductId = (item) => {
     : item.productId;
 };
 
+const normalizeSku = (sku) =>
+  String(sku || "").trim().toUpperCase();
+
+const getAlertKey = (productId, variantSku = "") =>
+  `${productId}:${normalizeSku(variantSku)}`;
+
+const getVariant = (product, variantSku) => {
+  if (!product || !variantSku) return null;
+
+  const variants = Array.isArray(product.variants)
+    ? product.variants
+    : [];
+
+  return (
+    variants.find(
+      (variant) =>
+        normalizeSku(variant.sku) === normalizeSku(variantSku)
+    ) || null
+  );
+};
+
+const getCurrentPrice = (product, variantSku = "") => {
+  const variant = getVariant(product, variantSku);
+
+  if (variant) {
+    return Number(
+      variant.salePrice ?? variant.regularPrice ?? 0
+    );
+  }
+
+  return Number(product?.price ?? 0);
+};
+
 function CustomerWishlist() {
   const [wishlist, setWishlist] = useState([]);
   const [priceAlerts, setPriceAlerts] = useState([]);
@@ -47,14 +80,57 @@ function CustomerWishlist() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  // ======================================================
+  // LOAD PRODUCT DETAILS
+  // ======================================================
+
+  const hydrateProductReference = async (item) => {
+    const productId = getProductId(item);
+
+    if (!productId) {
+      return { ...item, product: null };
+    }
+
+    // Reuse populated product data only if it includes variants.
+    if (
+      typeof item.productId === "object" &&
+      item.productId?._id &&
+      Array.isArray(item.productId.variants)
+    ) {
+      return {
+        ...item,
+        product: item.productId,
+      };
+    }
+
+    try {
+      const response = await getProductById(productId);
+
+      return {
+        ...item,
+        product: response.product || response,
+      };
+    } catch {
+      return {
+        ...item,
+        product: null,
+      };
+    }
+  };
+
+  // ======================================================
+  // LOAD WISHLIST AND ALERTS
+  // ======================================================
+
   const loadShoppingData = useCallback(async () => {
     setLoading(true);
     setError("");
+    setSuccess("");
 
     try {
       const response = await getCustomerProfile();
-
       const user = response.user || {};
+
       const rawWishlist = Array.isArray(user.wishlist)
         ? user.wishlist
         : [];
@@ -63,77 +139,12 @@ function CustomerWishlist() {
         ? user.priceAlerts
         : [];
 
-      // The profile endpoint returns product references.
-      // Fetch product details for each reference.
       const hydratedWishlist = await Promise.all(
-        rawWishlist.map(async (item) => {
-          const productId = getProductId(item);
-
-          if (!productId) {
-            return { ...item, product: null };
-          }
-
-          // Some profile responses may already contain populated products.
-          if (
-            typeof item.productId === "object" &&
-            item.productId?._id
-          ) {
-            return {
-              ...item,
-              product: item.productId,
-            };
-          }
-
-          try {
-            const productResponse = await getProductById(productId);
-
-            return {
-              ...item,
-              product:
-                productResponse.product || productResponse,
-            };
-          } catch {
-            return {
-              ...item,
-              product: null,
-            };
-          }
-        })
+        rawWishlist.map(hydrateProductReference)
       );
 
       const hydratedAlerts = await Promise.all(
-        rawAlerts.map(async (alert) => {
-          const productId = getProductId(alert);
-
-          if (!productId) {
-            return { ...alert, product: null };
-          }
-
-          if (
-            typeof alert.productId === "object" &&
-            alert.productId?._id
-          ) {
-            return {
-              ...alert,
-              product: alert.productId,
-            };
-          }
-
-          try {
-            const productResponse = await getProductById(productId);
-
-            return {
-              ...alert,
-              product:
-                productResponse.product || productResponse,
-            };
-          } catch {
-            return {
-              ...alert,
-              product: null,
-            };
-          }
-        })
+        rawAlerts.map(hydrateProductReference)
       );
 
       setWishlist(hydratedWishlist);
@@ -148,6 +159,11 @@ function CustomerWishlist() {
   useEffect(() => {
     loadShoppingData();
   }, [loadShoppingData]);
+
+  // ======================================================
+  // REMOVE WISHLIST PRODUCT
+  // Backend removes every saved variant for this product.
+  // ======================================================
 
   const handleRemoveWishlist = async (productId) => {
     if (!productId || removingId) return;
@@ -165,7 +181,9 @@ function CustomerWishlist() {
         )
       );
 
-      setSuccess("Product removed from your wishlist.");
+      setSuccess(
+        "Product and its saved variants were removed from your wishlist."
+      );
     } catch (requestError) {
       setError(getErrorMessage(requestError));
     } finally {
@@ -173,8 +191,16 @@ function CustomerWishlist() {
     }
   };
 
-  const handleSavePriceAlert = async (productId) => {
-    const targetPrice = targetPrices[productId];
+  // ======================================================
+  // SAVE VARIANT-SPECIFIC PRICE / RESTOCK ALERT
+  // ======================================================
+
+  const handleSavePriceAlert = async (
+    productId,
+    variantSku = ""
+  ) => {
+    const alertKey = getAlertKey(productId, variantSku);
+    const targetPrice = targetPrices[alertKey];
 
     if (
       targetPrice === undefined ||
@@ -186,26 +212,31 @@ function CustomerWishlist() {
       return;
     }
 
-    setSavingAlertId(productId);
+    setSavingAlertId(alertKey);
     setError("");
     setSuccess("");
 
     try {
       const notifyOnRestock =
-        restockOptions[productId] !== false;
+        restockOptions[alertKey] !== false;
 
       await addPriceAlert({
         productId,
+        variantSku: normalizeSku(variantSku),
         targetPrice: Number(targetPrice),
         notifyOnRestock,
       });
 
       setTargetPrices((current) => ({
         ...current,
-        [productId]: "",
+        [alertKey]: "",
       }));
 
-      setSuccess("Price alert saved successfully.");
+      setSuccess(
+        variantSku
+          ? `Price alert saved for variant ${variantSku}.`
+          : "Product-level price alert saved successfully."
+      );
 
       await loadShoppingData();
     } catch (requestError) {
@@ -215,7 +246,13 @@ function CustomerWishlist() {
     }
   };
 
-  const handleRemovePriceAlert = async (productId) => {
+  // ======================================================
+  // REMOVE ALL ALERTS FOR A PRODUCT
+  // The current backend endpoint removes all variant alerts
+  // belonging to the selected product.
+  // ======================================================
+
+  const handleRemovePriceAlerts = async (productId) => {
     if (!productId || removingAlertId) return;
 
     setRemovingAlertId(productId);
@@ -231,7 +268,9 @@ function CustomerWishlist() {
         )
       );
 
-      setSuccess("Price alert removed.");
+      setSuccess(
+        "All price and restock alerts for this product were removed."
+      );
     } catch (requestError) {
       setError(getErrorMessage(requestError));
     } finally {
@@ -239,15 +278,21 @@ function CustomerWishlist() {
     }
   };
 
-  const hasPriceAlert = (productId) =>
-    priceAlerts.some(
-      (alert) => getProductId(alert) === productId
+  // ======================================================
+  // FIND ALERT FOR A PARTICULAR PRODUCT VARIANT
+  // ======================================================
+
+  const getPriceAlert = (productId, variantSku = "") =>
+    priceAlerts.find(
+      (alert) =>
+        getProductId(alert) === productId &&
+        normalizeSku(alert.variantSku) ===
+          normalizeSku(variantSku)
     );
 
-  const getPriceAlert = (productId) =>
-    priceAlerts.find(
-      (alert) => getProductId(alert) === productId
-    );
+  // ======================================================
+  // RENDER
+  // ======================================================
 
   return (
     <div className="min-h-screen bg-[#F4F6F4]">
@@ -265,8 +310,9 @@ function CustomerWishlist() {
             </h1>
 
             <p className="mt-2 max-w-xl text-sm leading-6 text-[#68766F]">
-              Save products for later and set target prices
-              to keep track of the products you want.
+              Save products and individual variants for later.
+              Set target prices and choose whether you want
+              back-in-stock notifications.
             </p>
           </div>
 
@@ -316,7 +362,7 @@ function CustomerWishlist() {
                   </h2>
 
                   <p className="mt-1 text-sm text-[#68766F]">
-                    {wishlist.length} saved product(s)
+                    {wishlist.length} saved item(s)
                   </p>
                 </div>
 
@@ -357,21 +403,38 @@ function CustomerWishlist() {
                   {wishlist.map((item, index) => {
                     const productId = getProductId(item);
                     const product = item.product;
+                    const variantSku = normalizeSku(
+                      item.variantSku
+                    );
 
                     const productName =
                       product?.name ||
                       product?.title ||
                       "Saved product";
 
-                    const currentPrice = Number(
-                      product?.price ?? 0
+                    const currentPrice = getCurrentPrice(
+                      product,
+                      variantSku
                     );
 
-                    const alert = getPriceAlert(productId);
+                    const alert = getPriceAlert(
+                      productId,
+                      variantSku
+                    );
+
+                    const alertKey = getAlertKey(
+                      productId,
+                      variantSku
+                    );
+
+                    const variant = getVariant(
+                      product,
+                      variantSku
+                    );
 
                     return (
                       <article
-                        key={`${productId || "item"}-${index}`}
+                        key={`${alertKey}-${index}`}
                         className="rounded-2xl border border-[#E5E9E5] bg-white p-4 sm:p-5"
                       >
                         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -410,9 +473,17 @@ function CustomerWishlist() {
                                 : "Product details unavailable"}
                             </p>
 
-                            {item.variantSku && (
+                            {variantSku && (
+                              <p className="mt-1 text-xs text-[#68766F]">
+                                Variant SKU: {variantSku}
+                              </p>
+                            )}
+
+                            {variant && (
                               <p className="mt-1 text-xs text-[#89958D]">
-                                Variant: {item.variantSku}
+                                {Number(variant.stockQuantity || 0) > 0
+                                  ? `${variant.stockQuantity} in stock`
+                                  : "Currently out of stock"}
                               </p>
                             )}
 
@@ -448,12 +519,12 @@ function CustomerWishlist() {
                             >
                               {removingId === productId
                                 ? "Removing..."
-                                : "Remove"}
+                                : "Remove product"}
                             </button>
                           </div>
                         </div>
 
-                        {/* PRICE ALERT FORM */}
+                        {/* VARIANT-SPECIFIC PRICE ALERT */}
 
                         {product && productId && (
                           <div className="mt-5 border-t border-[#E5E9E5] pt-4">
@@ -472,6 +543,12 @@ function CustomerWishlist() {
                                   </p>
 
                                   <p className="mt-1 text-xs text-[#89958D]">
+                                    {variantSku
+                                      ? `Variant: ${variantSku}`
+                                      : "Applies to all product variants"}
+                                  </p>
+
+                                  <p className="mt-1 text-xs text-[#89958D]">
                                     Restock notifications:{" "}
                                     {alert.notifyOnRestock
                                       ? "Enabled"
@@ -482,7 +559,7 @@ function CustomerWishlist() {
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    handleRemovePriceAlert(productId)
+                                    handleRemovePriceAlerts(productId)
                                   }
                                   disabled={
                                     removingAlertId === productId
@@ -491,7 +568,7 @@ function CustomerWishlist() {
                                 >
                                   {removingAlertId === productId
                                     ? "Removing..."
-                                    : "Remove alert"}
+                                    : "Remove all product alerts"}
                                 </button>
                               </div>
                             ) : (
@@ -501,31 +578,32 @@ function CustomerWishlist() {
                                 </p>
 
                                 <p className="mt-1 text-xs text-[#68766F]">
-                                  Choose the price at which you
-                                  would like to be notified.
+                                  {variantSku
+                                    ? `Choose a target price for variant ${variantSku}.`
+                                    : "Choose a target price for this product."}
                                 </p>
 
                                 <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
                                   <div className="w-full sm:max-w-xs">
                                     <label
-                                      htmlFor={`target-${productId}`}
+                                      htmlFor={`target-${alertKey}`}
                                       className="mb-1.5 block text-xs font-semibold text-[#68766F]"
                                     >
                                       Target price (৳)
                                     </label>
 
                                     <input
-                                      id={`target-${productId}`}
+                                      id={`target-${alertKey}`}
                                       type="number"
                                       min="0"
                                       step="0.01"
                                       value={
-                                        targetPrices[productId] ?? ""
+                                        targetPrices[alertKey] ?? ""
                                       }
                                       onChange={(event) =>
                                         setTargetPrices((current) => ({
                                           ...current,
-                                          [productId]: event.target.value,
+                                          [alertKey]: event.target.value,
                                         }))
                                       }
                                       placeholder="Enter target price"
@@ -537,12 +615,12 @@ function CustomerWishlist() {
                                     <input
                                       type="checkbox"
                                       checked={
-                                        restockOptions[productId] !== false
+                                        restockOptions[alertKey] !== false
                                       }
                                       onChange={(event) =>
                                         setRestockOptions((current) => ({
                                           ...current,
-                                          [productId]: event.target.checked,
+                                          [alertKey]: event.target.checked,
                                         }))
                                       }
                                       className="h-4 w-4 accent-[#1A2E26]"
@@ -553,14 +631,17 @@ function CustomerWishlist() {
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      handleSavePriceAlert(productId)
+                                      handleSavePriceAlert(
+                                        productId,
+                                        variantSku
+                                      )
                                     }
                                     disabled={
-                                      savingAlertId === productId
+                                      savingAlertId === alertKey
                                     }
                                     className="rounded-lg bg-[#1A2E26] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#294438] disabled:opacity-50"
                                   >
-                                    {savingAlertId === productId
+                                    {savingAlertId === alertKey
                                       ? "Saving..."
                                       : "Save alert"}
                                   </button>
@@ -596,8 +677,8 @@ function CustomerWishlist() {
                   </h3>
 
                   <p className="mt-2 text-sm text-[#68766F]">
-                    Set a target price on any product in your
-                    wishlist to create an alert.
+                    Set a target price on a saved product or
+                    directly from a product details page.
                   </p>
                 </div>
               ) : (
@@ -605,10 +686,16 @@ function CustomerWishlist() {
                   {priceAlerts.map((alert, index) => {
                     const productId = getProductId(alert);
                     const product = alert.product;
+                    const variantSku = normalizeSku(
+                      alert.variantSku
+                    );
 
                     return (
                       <article
-                        key={`${productId || "alert"}-${index}`}
+                        key={`${getAlertKey(
+                          productId,
+                          variantSku
+                        )}-${index}`}
                         className="rounded-2xl border border-[#E5E9E5] bg-white p-5"
                       >
                         <p className="font-bold text-[#20332B]">
@@ -616,6 +703,12 @@ function CustomerWishlist() {
                             product?.title ||
                             "Product unavailable"}
                         </p>
+
+                        {variantSku && (
+                          <p className="mt-1 text-xs text-[#89958D]">
+                            Variant: {variantSku}
+                          </p>
+                        )}
 
                         <p className="mt-2 text-sm text-[#68766F]">
                           Target:{" "}
@@ -631,7 +724,7 @@ function CustomerWishlist() {
                             : "Disabled"}
                         </p>
 
-                        <div className="mt-4 flex items-center gap-3">
+                        <div className="mt-4 flex flex-wrap items-center gap-3">
                           {product && productId && (
                             <Link
                               to={`/product/${productId}`}
@@ -644,7 +737,7 @@ function CustomerWishlist() {
                           <button
                             type="button"
                             onClick={() =>
-                              handleRemovePriceAlert(productId)
+                              handleRemovePriceAlerts(productId)
                             }
                             disabled={
                               !productId ||
@@ -654,7 +747,7 @@ function CustomerWishlist() {
                           >
                             {removingAlertId === productId
                               ? "Removing..."
-                              : "Remove alert"}
+                              : "Remove all alerts for product"}
                           </button>
                         </div>
                       </article>

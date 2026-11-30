@@ -56,7 +56,7 @@ function ProductDetails() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to load this product. Please try again."
+        "Unable to load this product. Please try again."
       );
     } finally {
       setLoading(false);
@@ -174,7 +174,7 @@ function ProductDetails() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to add this product to your cart. Please try again."
+        "Unable to add this product to your cart. Please try again."
       );
     } finally {
       setCartLoading(false);
@@ -207,13 +207,16 @@ function ProductDetails() {
       setError("");
       setMessage("");
 
-      await addToWishlist(product._id);
+      await addToWishlist(
+        product._id,
+        selectedVariant?.sku || ""
+      );
 
       setMessage("Product added to your wishlist.");
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to add this product to your wishlist."
+        "Unable to add this product to your wishlist."
       );
     } finally {
       setWishlistLoading(false);
@@ -261,6 +264,7 @@ function ProductDetails() {
 
       await addPriceAlert({
         productId: product._id,
+        variantSku: selectedVariant?.sku || "",
         targetPrice: price,
         notifyOnRestock: true,
       });
@@ -270,7 +274,7 @@ function ProductDetails() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to save price alert."
+        "Unable to save price alert."
       );
     } finally {
       setAlertLoading(false);
@@ -464,8 +468,8 @@ function ProductDetails() {
                         {productVariants.map((variant) => {
                           const attributeText = variant.attributes
                             ? Object.entries(variant.attributes)
-                                .map(([key, value]) => `${key}: ${value}`)
-                                .join(" / ")
+                              .map(([key, value]) => `${key}: ${value}`)
+                              .join(" / ")
                             : "";
                           return (
                             <option key={variant._id} value={variant._id}>

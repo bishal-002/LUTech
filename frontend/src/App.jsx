@@ -186,6 +186,7 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/products" element={<Products />} />
           <Route path="/product/:id" element={<ProductDetails />} />
+          <Route path="/products/:id" element={<ProductDetails />} />
 
           {/* CUSTOMER ACCOUNT */}
           <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
