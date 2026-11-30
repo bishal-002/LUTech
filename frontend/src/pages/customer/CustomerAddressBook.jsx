@@ -11,6 +11,12 @@ import {
   updateCustomerProfile,
 } from "../../services/userService";
 
+// ======================================================
+// CONSTANTS
+// ======================================================
+
+const MAX_ADDRESSES = 5;
+
 const EMPTY_ADDRESS = {
   label: "Home",
   recipientName: "",
@@ -32,7 +38,11 @@ const LABEL_OPTIONS = [
 ];
 
 const inputClass =
-  "mt-1 w-full rounded-lg border border-[#E5E9E5] bg-[#F9FAF9] px-3 py-2.5 text-sm text-[#20332B] outline-none transition placeholder:text-[#A3ADA6] focus:border-[#1A2E26] focus:bg-white focus:ring-4 focus:ring-[#1A2E26]/10";
+  "mt-1 w-full rounded-lg border border-[#E5E9E5] bg-[#F9FAF9] px-3 py-2.5 text-sm text-[#20332B] outline-none transition placeholder:text-[#A3ADA6] focus:border-[#1A2E26] focus:bg-white focus:ring-4 focus:ring-[#1A2E26]/10 disabled:cursor-not-allowed disabled:opacity-60";
+
+// ======================================================
+// HELPERS
+// ======================================================
 
 function normalizePhone(phone) {
   const value = String(phone || "").replace(/[\s-]/g, "");
@@ -48,29 +58,80 @@ function isValidBdPhone(phone) {
   return /^(?:\+8801|01)[3-9]\d{8}$/.test(phone);
 }
 
+/**
+ * Ensure existing addresses have exactly one default
+ * shipping and one default billing address.
+ *
+ * Existing defaults are preserved where possible.
+ * If no default exists, the first address becomes default.
+ */
+function normalizeAddresses(addresses) {
+  if (!Array.isArray(addresses) || addresses.length === 0) {
+    return [];
+  }
+
+  const shippingIndex = addresses.findIndex(
+    (address) => address.isDefaultShipping
+  );
+
+  const billingIndex = addresses.findIndex(
+    (address) => address.isDefaultBilling
+  );
+
+  const selectedShipping = shippingIndex >= 0 ? shippingIndex : 0;
+  const selectedBilling = billingIndex >= 0 ? billingIndex : 0;
+
+  return addresses.map((address, index) => ({
+    ...EMPTY_ADDRESS,
+    ...address,
+    isDefaultShipping: index === selectedShipping,
+    isDefaultBilling: index === selectedBilling,
+  }));
+}
+
+function getErrorMessage(error) {
+  return (
+    error?.response?.data?.message ||
+    error?.message ||
+    "Something went wrong. Please try again."
+  );
+}
+
+// ======================================================
+// COMPONENT
+// ======================================================
+
 function CustomerAddressBook() {
   const [addresses, setAddresses] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  // ====================================================
+  // LOAD ADDRESSES
+  // ====================================================
 
   const loadAddresses = useCallback(async () => {
     setLoading(true);
     setError("");
+    setMessage("");
 
     try {
       const response = await getCustomerProfile();
 
-      if (!response.user) {
+      if (!response?.user) {
         throw new Error("Customer profile was not returned.");
       }
 
-      setAddresses(response.user.addresses || []);
+      setAddresses(
+        normalizeAddresses(response.user.addresses)
+      );
     } catch (err) {
       setError(
-        err.response?.data?.message ||
-          err.message ||
+        getErrorMessage(err) ||
           "Unable to load your saved addresses."
       );
     } finally {
@@ -82,32 +143,42 @@ function CustomerAddressBook() {
     loadAddresses();
   }, [loadAddresses]);
 
+  // ====================================================
+  // UPDATE ADDRESS FIELD
+  // ====================================================
+
   const updateAddress = (index, field, value) => {
     setAddresses((current) =>
-      current.map((address, addressIndex) => {
-        if (addressIndex !== index) {
-          return address;
-        }
-
-        return {
-          ...address,
-          [field]: value,
-        };
-      })
+      current.map((address, addressIndex) =>
+        addressIndex === index
+          ? {
+              ...address,
+              [field]: value,
+            }
+          : address
+      )
     );
 
     setMessage("");
     setError("");
   };
 
-  const setDefaultAddress = (index, field, checked) => {
+  // ====================================================
+  // SET DEFAULT ADDRESS
+  // ====================================================
+
+  const setDefaultAddress = (index, field) => {
+    if (
+      field !== "isDefaultShipping" &&
+      field !== "isDefaultBilling"
+    ) {
+      return;
+    }
+
     setAddresses((current) =>
       current.map((address, addressIndex) => ({
         ...address,
-        [field]:
-          addressIndex === index ? checked : checked
-            ? false
-            : address[field],
+        [field]: addressIndex === index,
       }))
     );
 
@@ -115,17 +186,23 @@ function CustomerAddressBook() {
     setError("");
   };
 
-  const addAddress = () => {
-    if (addresses.length >= 5) return;
+  // ====================================================
+  // ADD ADDRESS
+  // ====================================================
 
-    const firstAddress = addresses.length === 0;
+  const addAddress = () => {
+    if (saving || addresses.length >= MAX_ADDRESSES) {
+      return;
+    }
+
+    const isFirstAddress = addresses.length === 0;
 
     setAddresses((current) => [
       ...current,
       {
         ...EMPTY_ADDRESS,
-        isDefaultShipping: firstAddress,
-        isDefaultBilling: firstAddress,
+        isDefaultShipping: isFirstAddress,
+        isDefaultBilling: isFirstAddress,
       },
     ]);
 
@@ -133,7 +210,13 @@ function CustomerAddressBook() {
     setError("");
   };
 
+  // ====================================================
+  // REMOVE ADDRESS
+  // ====================================================
+
   const removeAddress = (index) => {
+    if (saving) return;
+
     const confirmed = window.confirm(
       "Are you sure you want to remove this address?"
     );
@@ -141,71 +224,110 @@ function CustomerAddressBook() {
     if (!confirmed) return;
 
     setAddresses((current) => {
+      const wasDefaultShipping =
+        Boolean(current[index]?.isDefaultShipping);
+
+      const wasDefaultBilling =
+        Boolean(current[index]?.isDefaultBilling);
+
       const updated = current.filter(
         (_, addressIndex) => addressIndex !== index
       );
 
-      // Keep sensible defaults when the previous default is removed.
-      if (updated.length > 0) {
-        if (!updated.some((item) => item.isDefaultShipping)) {
-          updated[0].isDefaultShipping = true;
-        }
-
-        if (!updated.some((item) => item.isDefaultBilling)) {
-          updated[0].isDefaultBilling = true;
-        }
+      if (updated.length === 0) {
+        return [];
       }
 
-      return updated;
+      // If a default was removed, assign the first
+      // remaining address as the replacement.
+      return updated.map((address, addressIndex) => ({
+        ...address,
+
+        isDefaultShipping: wasDefaultShipping
+          ? addressIndex === 0
+          : Boolean(address.isDefaultShipping),
+
+        isDefaultBilling: wasDefaultBilling
+          ? addressIndex === 0
+          : Boolean(address.isDefaultBilling),
+      }));
     });
 
     setMessage("");
     setError("");
   };
 
+  // ====================================================
+  // VALIDATION
+  // ====================================================
+
   const validateAddresses = () => {
-    if (addresses.length > 5) {
+    if (addresses.length > MAX_ADDRESSES) {
       return "You can save a maximum of 5 addresses.";
     }
 
     for (let index = 0; index < addresses.length; index += 1) {
       const address = addresses[index];
-      const addressNumber = index + 1;
+      const number = index + 1;
 
       if (!LABEL_OPTIONS.includes(address.label || "Home")) {
-        return `Address ${addressNumber}: select a valid address label.`;
+        return `Address ${number}: select a valid address label.`;
       }
 
-      if (!address.recipientName?.trim()) {
-        return `Address ${addressNumber}: recipient name is required.`;
+      if (
+        !address.recipientName?.trim() ||
+        address.recipientName.trim().length < 2
+      ) {
+        return `Address ${number}: recipient name must contain at least 2 characters.`;
       }
 
-      if (!address.recipientPhone?.trim()) {
-        return `Address ${addressNumber}: phone number is required.`;
+      if (address.recipientName.trim().length > 80) {
+        return `Address ${number}: recipient name cannot exceed 80 characters.`;
       }
 
-      if (!isValidBdPhone(normalizePhone(address.recipientPhone))) {
-        return `Address ${addressNumber}: enter a valid Bangladesh phone number.`;
+      const normalizedPhone = normalizePhone(
+        address.recipientPhone
+      );
+
+      if (!normalizedPhone) {
+        return `Address ${number}: phone number is required.`;
       }
 
-      if (!address.division?.trim()) {
-        return `Address ${addressNumber}: division is required.`;
+      if (!isValidBdPhone(normalizedPhone)) {
+        return `Address ${number}: enter a valid Bangladesh phone number.`;
       }
 
-      if (!address.district?.trim()) {
-        return `Address ${addressNumber}: district is required.`;
+      if (normalizedPhone.length > 20) {
+        return `Address ${number}: phone number is too long.`;
       }
 
-      if (!address.area?.trim()) {
-        return `Address ${addressNumber}: area is required.`;
+      const requiredFields = [
+        ["division", "division"],
+        ["district", "district"],
+        ["area", "area"],
+        ["streetAddress", "street address"],
+      ];
+
+      for (const [field, label] of requiredFields) {
+        if (!address[field]?.trim()) {
+          return `Address ${number}: ${label} is required.`;
+        }
       }
 
-      if (!address.streetAddress?.trim()) {
-        return `Address ${addressNumber}: street address is required.`;
+      if (
+        address.division.trim().length > 120 ||
+        address.district.trim().length > 120 ||
+        address.area.trim().length > 120
+      ) {
+        return `Address ${number}: division, district and area cannot exceed 120 characters.`;
       }
 
       if (address.streetAddress.trim().length > 200) {
-        return `Address ${addressNumber}: street address cannot exceed 200 characters.`;
+        return `Address ${number}: street address cannot exceed 200 characters.`;
+      }
+
+      if ((address.postalCode || "").trim().length > 120) {
+        return `Address ${number}: postal code cannot exceed 120 characters.`;
       }
     }
 
@@ -218,18 +340,24 @@ function CustomerAddressBook() {
     ).length;
 
     if (addresses.length > 0 && shippingCount !== 1) {
-      return "Select exactly one default shipping address.";
+      return "Exactly one default shipping address is required.";
     }
 
     if (addresses.length > 0 && billingCount !== 1) {
-      return "Select exactly one default billing address.";
+      return "Exactly one default billing address is required.";
     }
 
     return "";
   };
 
+  // ====================================================
+  // SAVE ADDRESSES
+  // ====================================================
+
   const handleSave = async (event) => {
     event.preventDefault();
+
+    if (saving) return;
 
     setError("");
     setMessage("");
@@ -244,67 +372,106 @@ function CustomerAddressBook() {
     setSaving(true);
 
     try {
+      // Send only fields supported by the backend schema.
       const normalizedAddresses = addresses.map((address) => ({
-        ...address,
+        ...(address._id ? { _id: address._id } : {}),
+
         label: address.label || "Home",
+
         recipientName: address.recipientName.trim(),
-        recipientPhone: normalizePhone(address.recipientPhone),
+
+        recipientPhone: normalizePhone(
+          address.recipientPhone
+        ),
+
         division: address.division.trim(),
         district: address.district.trim(),
         area: address.area.trim(),
+
         streetAddress: address.streetAddress.trim(),
+
         postalCode: (address.postalCode || "").trim(),
+
+        isDefaultShipping: Boolean(
+          address.isDefaultShipping
+        ),
+
+        isDefaultBilling: Boolean(
+          address.isDefaultBilling
+        ),
       }));
 
       const response = await updateCustomerProfile({
         addresses: normalizedAddresses,
       });
 
-      if (response.user) {
-        setAddresses(response.user.addresses || []);
+      if (!response?.user) {
+        throw new Error(
+          "The server did not return the updated customer profile."
+        );
       }
 
+      // Use the actual server response as the source of truth.
+      setAddresses(
+        normalizeAddresses(response.user.addresses)
+      );
+
       setMessage(
-        response.message || "Your addresses have been saved successfully."
+        response.message ||
+          "Your addresses have been saved successfully."
       );
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "Unable to save your addresses. Please try again."
-      );
+      setError(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
   };
 
+  // ====================================================
+  // LOADING STATE
+  // ====================================================
+
   if (loading) {
     return (
       <div className="flex min-h-screen flex-col bg-[#F4F6F4]">
         <Navbar />
+
         <main className="flex flex-1 items-center justify-center px-4 py-16">
           <Loader message="Loading your address book..." />
         </main>
+
         <Footer />
       </div>
     );
   }
+
+  // ====================================================
+  // MAIN PAGE
+  // ====================================================
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F4F6F4]">
       <Navbar />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+
         {/* Breadcrumb */}
         <div className="mb-7 flex flex-wrap items-center gap-2 text-xs font-medium text-[#89958D]">
           <Link to="/" className="hover:text-[#1A2E26]">
             Home
           </Link>
+
           <span>/</span>
+
           <Link to="/account" className="hover:text-[#1A2E26]">
             My Account
           </Link>
+
           <span>/</span>
-          <span className="text-[#20332B]">Address Book</span>
+
+          <span className="text-[#20332B]">
+            Address Book
+          </span>
         </div>
 
         {/* Heading */}
@@ -319,8 +486,9 @@ function CustomerAddressBook() {
             </h1>
 
             <p className="mt-2 max-w-xl text-sm leading-6 text-[#68766F]">
-              Manage your delivery and billing addresses. Choose
-              default addresses to make future checkouts faster.
+              Manage your delivery and billing addresses.
+              Choose default addresses to make future
+              checkouts faster.
             </p>
           </div>
 
@@ -332,23 +500,24 @@ function CustomerAddressBook() {
           </Link>
         </div>
 
-        {/* Address count and limit */}
+        {/* Address Count */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E9E5] bg-white px-5 py-4">
           <div>
             <p className="text-sm font-bold text-[#20332B]">
               Saved Addresses
             </p>
+
             <p className="mt-1 text-xs text-[#89958D]">
               You can save up to five addresses.
             </p>
           </div>
 
           <p className="text-sm font-bold tabular-nums text-[#1A2E26]">
-            {addresses.length} / 5
+            {addresses.length} / {MAX_ADDRESSES}
           </p>
         </div>
 
-        {/* Feedback */}
+        {/* Error */}
         {error && (
           <div
             role="alert"
@@ -358,6 +527,7 @@ function CustomerAddressBook() {
           </div>
         )}
 
+        {/* Success */}
         {message && (
           <div
             role="status"
@@ -368,6 +538,8 @@ function CustomerAddressBook() {
         )}
 
         <form onSubmit={handleSave} className="space-y-5">
+
+          {/* Empty State */}
           {addresses.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#C7D5CA] bg-white px-6 py-14 text-center">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#E5EDE7] text-2xl">
@@ -379,14 +551,15 @@ function CustomerAddressBook() {
               </h2>
 
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#68766F]">
-                Add your home, office or other delivery address to
-                make your next LUTech purchase easier.
+                Add your home, office or other delivery
+                address to make your next LUTech purchase easier.
               </p>
 
               <button
                 type="button"
                 onClick={addAddress}
-                className="mt-5 rounded-lg bg-[#1A2E26] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#29483A]"
+                disabled={saving}
+                className="mt-5 rounded-lg bg-[#1A2E26] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#29483A] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 + Add Your First Address
               </button>
@@ -394,9 +567,10 @@ function CustomerAddressBook() {
           ) : (
             addresses.map((address, index) => (
               <section
-                key={address._id || index}
+                key={address._id || `new-address-${index}`}
                 className="overflow-hidden rounded-2xl border border-[#E5E9E5] bg-white shadow-sm"
               >
+                {/* Address Header */}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E9E5] px-5 py-4 sm:px-6">
                   <div className="flex items-center gap-3">
                     <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#E5EDE7] text-sm font-bold text-[#1A2E26]">
@@ -407,6 +581,7 @@ function CustomerAddressBook() {
                       <h2 className="text-sm font-bold text-[#20332B]">
                         Address {index + 1}
                       </h2>
+
                       <p className="text-xs text-[#89958D]">
                         {address.label || "Home"}
                       </p>
@@ -416,20 +591,30 @@ function CustomerAddressBook() {
                   <button
                     type="button"
                     onClick={() => removeAddress(index)}
-                    className="rounded-lg px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                    disabled={saving}
+                    className="rounded-lg px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Remove Address
                   </button>
                 </div>
 
+                {/* Address Form */}
                 <div className="p-5 sm:p-6">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+
+                    {/* Label */}
                     <label className="text-xs font-semibold text-[#20332B]">
                       Address Label
+
                       <select
                         value={address.label || "Home"}
+                        disabled={saving}
                         onChange={(event) =>
-                          updateAddress(index, "label", event.target.value)
+                          updateAddress(
+                            index,
+                            "label",
+                            event.target.value
+                          )
                         }
                         className={inputClass}
                       >
@@ -441,13 +626,17 @@ function CustomerAddressBook() {
                       </select>
                     </label>
 
+                    {/* Recipient Name */}
                     <label className="text-xs font-semibold text-[#20332B]">
                       Recipient Name *
+
                       <input
                         type="text"
                         value={address.recipientName || ""}
-                        maxLength={120}
+                        maxLength={80}
+                        minLength={2}
                         required
+                        disabled={saving}
                         onChange={(event) =>
                           updateAddress(
                             index,
@@ -460,12 +649,16 @@ function CustomerAddressBook() {
                       />
                     </label>
 
+                    {/* Phone */}
                     <label className="text-xs font-semibold text-[#20332B]">
                       Recipient Phone *
+
                       <input
                         type="tel"
                         value={address.recipientPhone || ""}
+                        maxLength={20}
                         required
+                        disabled={saving}
                         onChange={(event) =>
                           updateAddress(
                             index,
@@ -478,57 +671,81 @@ function CustomerAddressBook() {
                       />
                     </label>
 
+                    {/* Division */}
                     <label className="text-xs font-semibold text-[#20332B]">
                       Division *
+
                       <input
                         type="text"
                         value={address.division || ""}
                         maxLength={120}
                         required
+                        disabled={saving}
                         onChange={(event) =>
-                          updateAddress(index, "division", event.target.value)
+                          updateAddress(
+                            index,
+                            "division",
+                            event.target.value
+                          )
                         }
                         placeholder="e.g. Sylhet"
                         className={inputClass}
                       />
                     </label>
 
+                    {/* District */}
                     <label className="text-xs font-semibold text-[#20332B]">
                       District *
+
                       <input
                         type="text"
                         value={address.district || ""}
                         maxLength={120}
                         required
+                        disabled={saving}
                         onChange={(event) =>
-                          updateAddress(index, "district", event.target.value)
+                          updateAddress(
+                            index,
+                            "district",
+                            event.target.value
+                          )
                         }
                         placeholder="e.g. Sylhet"
                         className={inputClass}
                       />
                     </label>
 
+                    {/* Area */}
                     <label className="text-xs font-semibold text-[#20332B]">
                       Area / Upazila *
+
                       <input
                         type="text"
                         value={address.area || ""}
                         maxLength={120}
                         required
+                        disabled={saving}
                         onChange={(event) =>
-                          updateAddress(index, "area", event.target.value)
+                          updateAddress(
+                            index,
+                            "area",
+                            event.target.value
+                          )
                         }
                         placeholder="Area, thana or upazila"
                         className={inputClass}
                       />
                     </label>
 
+                    {/* Street Address */}
                     <label className="text-xs font-semibold text-[#20332B] sm:col-span-2">
                       Street Address *
+
                       <textarea
                         value={address.streetAddress || ""}
                         maxLength={200}
                         required
+                        disabled={saving}
                         rows={3}
                         onChange={(event) =>
                           updateAddress(
@@ -542,12 +759,15 @@ function CustomerAddressBook() {
                       />
                     </label>
 
+                    {/* Postal Code */}
                     <label className="text-xs font-semibold text-[#20332B]">
                       Postal Code
+
                       <input
                         type="text"
                         value={address.postalCode || ""}
                         maxLength={120}
+                        disabled={saving}
                         onChange={(event) =>
                           updateAddress(
                             index,
@@ -561,17 +781,26 @@ function CustomerAddressBook() {
                     </label>
                   </div>
 
-                  {/* Default address settings */}
+                  {/* Default Address Settings */}
                   <div className="mt-6 grid grid-cols-1 gap-3 border-t border-[#E5E9E5] pt-5 sm:grid-cols-2">
-                    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#E5E9E5] p-4 transition hover:bg-[#F9FAF9]">
+
+                    {/* Default Shipping */}
+                    <label
+                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${
+                        address.isDefaultShipping
+                          ? "border-[#1A2E26] bg-[#F1F6F1]"
+                          : "border-[#E5E9E5] hover:bg-[#F9FAF9]"
+                      }`}
+                    >
                       <input
-                        type="checkbox"
+                        type="radio"
+                        name="defaultShippingAddress"
                         checked={Boolean(address.isDefaultShipping)}
-                        onChange={(event) =>
+                        disabled={saving}
+                        onChange={() =>
                           setDefaultAddress(
                             index,
-                            "isDefaultShipping",
-                            event.target.checked
+                            "isDefaultShipping"
                           )
                         }
                         className="mt-0.5 h-4 w-4 accent-[#1A2E26]"
@@ -581,21 +810,30 @@ function CustomerAddressBook() {
                         <span className="block text-sm font-semibold text-[#20332B]">
                           Default Shipping
                         </span>
+
                         <span className="mt-1 block text-xs leading-5 text-[#89958D]">
                           Use this address for deliveries by default.
                         </span>
                       </span>
                     </label>
 
-                    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#E5E9E5] p-4 transition hover:bg-[#F9FAF9]">
+                    {/* Default Billing */}
+                    <label
+                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${
+                        address.isDefaultBilling
+                          ? "border-[#1A2E26] bg-[#F1F6F1]"
+                          : "border-[#E5E9E5] hover:bg-[#F9FAF9]"
+                      }`}
+                    >
                       <input
-                        type="checkbox"
+                        type="radio"
+                        name="defaultBillingAddress"
                         checked={Boolean(address.isDefaultBilling)}
-                        onChange={(event) =>
+                        disabled={saving}
+                        onChange={() =>
                           setDefaultAddress(
                             index,
-                            "isDefaultBilling",
-                            event.target.checked
+                            "isDefaultBilling"
                           )
                         }
                         className="mt-0.5 h-4 w-4 accent-[#1A2E26]"
@@ -605,6 +843,7 @@ function CustomerAddressBook() {
                         <span className="block text-sm font-semibold text-[#20332B]">
                           Default Billing
                         </span>
+
                         <span className="mt-1 block text-xs leading-5 text-[#89958D]">
                           Use this address for billing by default.
                         </span>
@@ -621,7 +860,9 @@ function CustomerAddressBook() {
             <button
               type="button"
               onClick={addAddress}
-              disabled={addresses.length >= 5 || saving}
+              disabled={
+                addresses.length >= MAX_ADDRESSES || saving
+              }
               className="rounded-lg border border-[#C7D5CA] bg-white px-5 py-3 text-sm font-semibold text-[#1A2E26] transition hover:bg-[#E5EDE7] disabled:cursor-not-allowed disabled:opacity-50"
             >
               + Add Another Address
@@ -636,7 +877,7 @@ function CustomerAddressBook() {
             </button>
           </div>
 
-          {addresses.length >= 5 && (
+          {addresses.length >= MAX_ADDRESSES && (
             <p className="text-right text-xs text-[#89958D]">
               You have reached the maximum of five saved addresses.
             </p>

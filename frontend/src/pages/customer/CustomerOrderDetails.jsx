@@ -1,12 +1,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import axios from "axios";
 
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 
-const API_URL = "http://localhost:5000/api/orders";
+import { getCustomerOrder } from "../../services/orderService";
 
 const STATUS_STEPS = [
   "pending",
@@ -15,6 +14,16 @@ const STATUS_STEPS = [
   "shipped",
   "delivered",
 ];
+
+const STATUS_STYLES = {
+  pending: "border-amber-200 bg-amber-50 text-amber-800",
+  confirmed: "border-blue-200 bg-blue-50 text-blue-800",
+  processing: "border-purple-200 bg-purple-50 text-purple-800",
+  shipped: "border-indigo-200 bg-indigo-50 text-indigo-800",
+  delivered: "border-green-200 bg-green-50 text-green-800",
+  refused: "border-orange-200 bg-orange-50 text-orange-800",
+  cancelled: "border-red-200 bg-red-50 text-red-800",
+};
 
 function formatPrice(value) {
   return `৳${Number(value || 0).toLocaleString("en-BD", {
@@ -30,32 +39,23 @@ function formatDate(value) {
   if (Number.isNaN(date.getTime())) return "Not available";
 
   return date.toLocaleString("en-BD", {
+    timeZone: "Asia/Dhaka",
     dateStyle: "medium",
     timeStyle: "short",
   });
 }
-
-const STATUS_STYLES = {
-  pending: "border-amber-200 bg-amber-50 text-amber-800",
-  confirmed: "border-blue-200 bg-blue-50 text-blue-800",
-  processing: "border-purple-200 bg-purple-50 text-purple-800",
-  shipped: "border-indigo-200 bg-indigo-50 text-indigo-800",
-  delivered: "border-green-200 bg-green-50 text-green-800",
-  refused: "border-orange-200 bg-orange-50 text-orange-800",
-  cancelled: "border-red-200 bg-red-50 text-red-800",
-};
 
 function StatusBadge({ status }) {
   const normalized = status || "pending";
 
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-bold capitalize ${
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold capitalize ${
         STATUS_STYLES[normalized] ||
         "border-[#E5E9E5] bg-[#F4F6F4] text-[#68766F]"
       }`}
     >
-      <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-current" />
+      <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {normalized}
     </span>
   );
@@ -73,13 +73,13 @@ function OrderProgress({ status }) {
             : "border-orange-200 bg-orange-50"
         }`}
       >
-        <h3
+        <p
           className={`text-sm font-bold ${
             cancelled ? "text-red-700" : "text-orange-800"
           }`}
         >
           {cancelled ? "Order Cancelled" : "Order Refused"}
-        </h3>
+        </p>
 
         <p
           className={`mt-1 text-xs leading-5 ${
@@ -88,7 +88,7 @@ function OrderProgress({ status }) {
         >
           {cancelled
             ? "This order will not proceed to delivery."
-            : "The delivery was recorded as refused. Contact customer support if you need assistance."}
+            : "The delivery was recorded as refused. Contact the seller if you need assistance."}
         </p>
       </div>
     );
@@ -161,10 +161,195 @@ function DetailRow({ label, value }) {
   return (
     <div className="flex items-start justify-between gap-4 border-b border-[#E5E9E5] py-3 last:border-0">
       <span className="text-xs text-[#89958D]">{label}</span>
+
       <span className="max-w-[65%] break-words text-right text-sm font-semibold text-[#20332B]">
         {value}
       </span>
     </div>
+  );
+}
+
+function getWarrantyStatus(warranty, orderStatus) {
+  if (!warranty || !warranty.type) {
+    return {
+      label: "Warranty information unavailable",
+      description: "This order does not contain a recorded warranty snapshot.",
+      style: "border-gray-200 bg-gray-50 text-gray-700",
+    };
+  }
+
+  if (
+    warranty.type === "No Warranty" ||
+    warranty.type.toLowerCase() === "no warranty"
+  ) {
+    return {
+      label: "No Warranty",
+      description: "This product was purchased without a warranty.",
+      style: "border-gray-200 bg-gray-50 text-gray-700",
+    };
+  }
+
+  if (orderStatus !== "delivered" || !warranty.startsAt) {
+    return {
+      label: "Not started yet",
+      description: "The warranty period begins on the actual delivery date.",
+      style: "border-blue-200 bg-blue-50 text-blue-800",
+    };
+  }
+
+  if (warranty.duration?.unit === "Lifetime") {
+    return {
+      label: "Lifetime Warranty",
+      description: `Warranty started on ${formatDate(warranty.startsAt)}. No fixed expiry date is recorded.`,
+      style: "border-green-200 bg-green-50 text-green-800",
+    };
+  }
+
+  if (!warranty.expiresAt) {
+    return {
+      label: "Expiry not available",
+      description: "The warranty start date is recorded, but no expiry date is available.",
+      style: "border-amber-200 bg-amber-50 text-amber-800",
+    };
+  }
+
+  const expiry = new Date(warranty.expiresAt);
+  const now = new Date();
+
+  if (Number.isNaN(expiry.getTime())) {
+    return {
+      label: "Expiry not available",
+      description: "The recorded expiry date could not be interpreted.",
+      style: "border-amber-200 bg-amber-50 text-amber-800",
+    };
+  }
+
+  if (expiry.getTime() < now.getTime()) {
+    return {
+      label: "Warranty Expired",
+      description: `Warranty expired on ${formatDate(expiry)}.`,
+      style: "border-red-200 bg-red-50 text-red-800",
+    };
+  }
+
+  return {
+    label: "Warranty Active",
+    description: `Your warranty is valid until ${formatDate(expiry)}.`,
+    style: "border-green-200 bg-green-50 text-green-800",
+  };
+}
+
+function WarrantyCard({ item, orderStatus, index }) {
+  const warranty = item.snapshot?.warranty;
+  const itemName =
+    item.snapshot?.title || item.name || "Product";
+
+  const warrantyStatus = getWarrantyStatus(
+    warranty,
+    orderStatus
+  );
+
+  const duration = warranty?.duration;
+
+  const durationLabel =
+    duration?.unit === "Lifetime"
+      ? "Lifetime"
+      : duration?.value
+        ? `${duration.value} ${duration.unit || "Months"}`
+        : "Not specified";
+
+  return (
+    <article className="rounded-xl border border-[#E5E9E5] bg-white p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-[#89958D]">
+            Product {index + 1}
+          </p>
+
+          <h3 className="mt-1 break-words text-sm font-bold text-[#20332B]">
+            {itemName}
+          </h3>
+
+          {item.snapshot?.sku && (
+            <p className="mt-1 text-xs text-[#89958D]">
+              SKU: {item.snapshot.sku}
+            </p>
+          )}
+        </div>
+
+        <span
+          className={`rounded-full border px-3 py-1.5 text-xs font-bold ${warrantyStatus.style}`}
+        >
+          {warrantyStatus.label}
+        </span>
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#E5E9E5] pt-4 sm:grid-cols-2">
+        <div>
+          <p className="text-xs text-[#89958D]">
+            Warranty Type
+          </p>
+
+          <p className="mt-1 text-sm font-semibold text-[#20332B]">
+            {warranty?.type || "Not recorded"}
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs text-[#89958D]">
+            Warranty Duration
+          </p>
+
+          <p className="mt-1 text-sm font-semibold text-[#20332B]">
+            {durationLabel}
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs text-[#89958D]">
+            Warranty Start Date
+          </p>
+
+          <p className="mt-1 text-sm font-semibold text-[#20332B]">
+            {formatDate(warranty?.startsAt)}
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs text-[#89958D]">
+            Warranty Expiry Date
+          </p>
+
+          <p className="mt-1 text-sm font-semibold text-[#20332B]">
+            {duration?.unit === "Lifetime"
+              ? "Lifetime"
+              : formatDate(warranty?.expiresAt)}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-4 rounded-lg border border-[#E5E9E5] bg-[#F9FAF9] p-3">
+        <p className="text-xs font-bold text-[#20332B]">
+          Warranty Information
+        </p>
+
+        <p className="mt-1 text-xs leading-5 text-[#68766F]">
+          {warrantyStatus.description}
+        </p>
+
+        {warranty?.policy && (
+          <div className="mt-3 border-t border-[#E5E9E5] pt-3">
+            <p className="text-xs font-bold text-[#20332B]">
+              Warranty Policy
+            </p>
+
+            <p className="mt-1 whitespace-pre-line text-xs leading-5 text-[#68766F]">
+              {warranty.policy}
+            </p>
+          </div>
+        )}
+      </div>
+    </article>
   );
 }
 
@@ -181,27 +366,16 @@ function CustomerOrderDetails() {
       setLoading(true);
       setError("");
 
-      const token = localStorage.getItem("token");
-
-      if (!token) {
+      if (!localStorage.getItem("token")) {
         navigate("/login", { replace: true });
         return;
       }
 
-      const response = await axios.get(
-        `${API_URL}/${orderId}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const response = await getCustomerOrder(orderId);
 
-      setOrder(response.data.order || null);
+      setOrder(response.order || null);
     } catch (err) {
       if (err.response?.status === 401) {
-        localStorage.removeItem("token");
-        localStorage.removeItem("userInfo");
         navigate("/login", { replace: true });
         return;
       }
@@ -222,7 +396,8 @@ function CustomerOrderDetails() {
   const items = order?.items || [];
 
   const itemCount = items.reduce(
-    (total, item) => total + Number(item.quantity || 0),
+    (total, item) =>
+      total + Number(item.quantity || 0),
     0
   );
 
@@ -241,17 +416,25 @@ function CustomerOrderDetails() {
       <Navbar />
 
       <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-10">
+
+        {/* Heading */}
         <div className="mb-7 border-b border-[#DCE3DC] pb-5">
           <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-[#89958D]">
             <Link to="/" className="hover:text-[#1A2E26]">
               Home
             </Link>
+
             <span>/</span>
+
             <Link to="/my-orders" className="hover:text-[#1A2E26]">
               My Orders
             </Link>
+
             <span>/</span>
-            <span className="text-[#1A2E26]">Order Details</span>
+
+            <span className="text-[#1A2E26]">
+              Order Details
+            </span>
           </div>
 
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#B9533B]">
@@ -259,17 +442,19 @@ function CustomerOrderDetails() {
           </p>
 
           <h1 className="mt-2 text-3xl font-extrabold text-[#20332B] sm:text-4xl">
-            Order Details
+            Order & Warranty Details
           </h1>
 
           <p className="mt-2 text-sm text-[#68766F]">
-            Review your order, payment, and delivery information.
+            Review your purchase, delivery progress and product warranty coverage.
           </p>
         </div>
 
+        {/* Loading */}
         {loading ? (
           <div className="rounded-2xl border border-[#E5E9E5] bg-white px-5 py-16 text-center">
             <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-[#E5EDE7] border-t-[#1A2E26]" />
+
             <p className="mt-4 text-sm text-[#68766F]">
               Loading order details...
             </p>
@@ -280,7 +465,9 @@ function CustomerOrderDetails() {
               Unable to load order
             </h2>
 
-            <p className="mt-2 text-sm text-red-700">{error}</p>
+            <p className="mt-2 text-sm text-red-700">
+              {error}
+            </p>
 
             <div className="mt-5 flex flex-wrap justify-center gap-3">
               <button
@@ -314,15 +501,16 @@ function CustomerOrderDetails() {
           </div>
         ) : (
           <div className="space-y-6">
+
             {/* Order Overview */}
             <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 shadow-sm sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#89958D]">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#89958D]">
                     Order ID
                   </p>
 
-                  <p className="mt-2 break-all text-sm font-bold text-[#20332B] sm:text-base">
+                  <p className="mt-2 break-all text-sm font-bold text-[#20332B]">
                     {order._id}
                   </p>
 
@@ -337,6 +525,7 @@ function CustomerOrderDetails() {
               <div className="mt-6 grid grid-cols-2 gap-4 border-t border-[#E5E9E5] pt-5 sm:grid-cols-3">
                 <div>
                   <p className="text-xs text-[#89958D]">Items</p>
+
                   <p className="mt-1 text-lg font-bold text-[#20332B]">
                     {itemCount}
                   </p>
@@ -344,13 +533,19 @@ function CustomerOrderDetails() {
 
                 <div>
                   <p className="text-xs text-[#89958D]">Payment</p>
+
                   <p className="mt-1 text-sm font-bold text-[#20332B]">
                     Cash on Delivery
+                  </p>
+
+                  <p className="mt-1 text-xs capitalize text-[#89958D]">
+                    {order.paymentStatus || "pending"}
                   </p>
                 </div>
 
                 <div className="col-span-2 sm:col-span-1">
                   <p className="text-xs text-[#89958D]">Order Total</p>
+
                   <p className="mt-1 text-xl font-extrabold text-[#1A2E26]">
                     {formatPrice(order.totalAmount)}
                   </p>
@@ -358,7 +553,7 @@ function CustomerOrderDetails() {
               </div>
             </section>
 
-            {/* Tracking */}
+            {/* Delivery Progress */}
             <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 shadow-sm sm:p-7">
               <h2 className="mb-4 text-lg font-bold text-[#20332B]">
                 Delivery Progress
@@ -375,6 +570,12 @@ function CustomerOrderDetails() {
                 </p>
               )}
 
+              {order.confirmedAt && (
+                <p className="mt-2 text-xs text-[#68766F]">
+                  Confirmed: {formatDate(order.confirmedAt)}
+                </p>
+              )}
+
               {order.shippedAt && (
                 <p className="mt-2 text-xs text-[#68766F]">
                   Shipped: {formatDate(order.shippedAt)}
@@ -385,6 +586,18 @@ function CustomerOrderDetails() {
                 <p className="mt-2 text-xs text-[#68766F]">
                   Delivered: {formatDate(order.deliveredAt)}
                 </p>
+              )}
+
+              {order.refusalNote && (
+                <div className="mt-4 rounded-lg border border-orange-200 bg-orange-50 p-3">
+                  <p className="text-xs font-bold text-orange-800">
+                    Delivery Note
+                  </p>
+
+                  <p className="mt-1 text-xs leading-5 text-orange-700">
+                    {order.refusalNote}
+                  </p>
+                </div>
               )}
             </section>
 
@@ -397,12 +610,16 @@ function CustomerOrderDetails() {
               <div className="space-y-4">
                 {items.map((item, index) => {
                   const snapshot = item.snapshot || {};
+
                   const itemName =
                     snapshot.title || item.name || "Product";
+
                   const itemImage =
                     snapshot.image || item.image || "";
+
                   const unitPrice =
                     Number(item.unitPrice ?? item.price ?? 0);
+
                   const quantity = Number(item.quantity || 0);
 
                   return (
@@ -435,6 +652,12 @@ function CustomerOrderDetails() {
                           </p>
                         )}
 
+                        {snapshot.brand && (
+                          <p className="mt-1 text-xs text-[#89958D]">
+                            Brand: {snapshot.brand}
+                          </p>
+                        )}
+
                         {snapshot.attributes &&
                           Object.keys(snapshot.attributes).length > 0 && (
                             <p className="mt-1 break-words text-xs text-[#68766F]">
@@ -457,6 +680,49 @@ function CustomerOrderDetails() {
                     </div>
                   );
                 })}
+              </div>
+            </section>
+
+            {/* WARRANTY SECTION */}
+            <section className="rounded-2xl border border-[#C7D5CA] bg-[#F9FAF9] p-5 shadow-sm sm:p-7">
+              <div className="mb-5">
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#B9533B]">
+                  Product Protection
+                </p>
+
+                <h2 className="mt-2 text-xl font-extrabold text-[#20332B]">
+                  Warranty Information
+                </h2>
+
+                <p className="mt-2 text-sm leading-6 text-[#68766F]">
+                  Warranty terms are based on the product information
+                  recorded when you placed this order. Warranty periods
+                  begin on the actual delivery date.
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                {items.map((item, index) => (
+                  <WarrantyCard
+                    key={`${item.productId || item.name}-${index}`}
+                    item={item}
+                    orderStatus={order.status}
+                    index={index}
+                  />
+                ))}
+              </div>
+
+              <div className="mt-5 rounded-xl border border-blue-200 bg-blue-50 p-4">
+                <p className="text-sm font-bold text-blue-900">
+                  Warranty expiry reminders
+                </p>
+
+                <p className="mt-1 text-xs leading-5 text-blue-800">
+                  LUTech's existing warranty reminder service can send
+                  email reminders before an eligible warranty expires.
+                  Reminders are subject to your notification preferences
+                  and the recorded warranty dates.
+                </p>
               </div>
             </section>
 
@@ -492,7 +758,7 @@ function CustomerOrderDetails() {
               </div>
             </section>
 
-            {/* Delivery and Seller Details */}
+            {/* Delivery and Seller */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 shadow-sm sm:p-6">
                 <h2 className="mb-4 text-base font-bold text-[#20332B]">
@@ -502,6 +768,7 @@ function CustomerOrderDetails() {
                 <div className="space-y-3 text-sm">
                   <div>
                     <p className="text-xs text-[#89958D]">Recipient</p>
+
                     <p className="mt-1 break-words font-semibold text-[#20332B]">
                       {order.shippingName}
                     </p>
@@ -509,6 +776,7 @@ function CustomerOrderDetails() {
 
                   <div>
                     <p className="text-xs text-[#89958D]">Phone</p>
+
                     <p className="mt-1 break-words font-semibold text-[#20332B]">
                       {order.shippingPhone}
                     </p>
@@ -516,6 +784,7 @@ function CustomerOrderDetails() {
 
                   <div>
                     <p className="text-xs text-[#89958D]">Address</p>
+
                     <p className="mt-1 break-words leading-6 text-[#20332B]">
                       {order.shippingAddress}
                     </p>
@@ -531,6 +800,7 @@ function CustomerOrderDetails() {
                 <div className="space-y-3 text-sm">
                   <div>
                     <p className="text-xs text-[#89958D]">Store</p>
+
                     <p className="mt-1 break-words font-semibold text-[#20332B]">
                       {order.sellerId?.storeName ||
                         order.sellerId?.name ||
@@ -543,6 +813,7 @@ function CustomerOrderDetails() {
                       <p className="text-xs text-[#89958D]">
                         Seller Email
                       </p>
+
                       <p className="mt-1 break-words font-semibold text-[#20332B]">
                         {order.sellerId.email}
                       </p>
@@ -553,6 +824,7 @@ function CustomerOrderDetails() {
                     <p className="text-xs text-[#89958D]">
                       Payment Method
                     </p>
+
                     <p className="mt-1 font-semibold text-[#20332B]">
                       Cash on Delivery
                     </p>
@@ -562,6 +834,7 @@ function CustomerOrderDetails() {
                     <p className="text-xs text-[#89958D]">
                       Payment Status
                     </p>
+
                     <p className="mt-1 font-semibold capitalize text-[#20332B]">
                       {order.paymentStatus || "pending"}
                     </p>
@@ -574,14 +847,14 @@ function CustomerOrderDetails() {
             <div className="flex flex-wrap gap-3">
               <Link
                 to="/my-orders"
-                className="inline-flex items-center justify-center rounded-lg bg-[#1A2E26] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#294438]"
+                className="inline-flex items-center justify-center rounded-lg bg-[#1A2E26] px-5 py-3 text-sm font-semibold text-white hover:bg-[#294438]"
               >
-                Back to My Orders
+                ← Back to My Orders
               </Link>
 
               <Link
                 to="/products"
-                className="inline-flex items-center justify-center rounded-lg border border-[#C7D5CA] bg-white px-5 py-3 text-sm font-semibold text-[#1A2E26] transition hover:bg-[#EBF0EB]"
+                className="inline-flex items-center justify-center rounded-lg border border-[#C7D5CA] bg-white px-5 py-3 text-sm font-semibold text-[#1A2E26] hover:bg-[#EBF0EB]"
               >
                 Continue Shopping
               </Link>
