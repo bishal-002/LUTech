@@ -4,9 +4,7 @@ import { Link, useParams } from "react-router-dom";
 
 import axiosClient from "../../api/axiosClient";
 
-import {
-  getProductById,
-} from "../../services/productService";
+import { getProductById } from "../../services/productService";
 
 import {
   addToWishlist,
@@ -17,6 +15,7 @@ import {
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 import Loader from "../../components/Loader";
+import ProductCompatibilityReviews from "../../components/public/ProductCompatibilityReviews";
 
 function getProductName(product) {
   return product?.title || product?.name || "Unnamed Product";
@@ -82,9 +81,7 @@ function formatWarranty(product) {
 
   const duration = product.warrantyDuration;
 
-  if (
-    duration?.unit === "Lifetime"
-  ) {
+  if (duration?.unit === "Lifetime") {
     return `${product.warrantyType} — Lifetime`;
   }
 
@@ -141,6 +138,8 @@ function ProductDetails() {
 
       const images = getProductImages(fetchedProduct);
       setSelectedImage(images[0] || "");
+
+      setQuantity(1);
     } catch (err) {
       console.error("Failed to load product:", err);
 
@@ -534,7 +533,10 @@ function ProductDetails() {
 
                 {brandName && (
                   <p className="mt-2 text-sm text-[#68766F]">
-                    Brand: <span className="font-semibold text-[#20332B]">{brandName}</span>
+                    Brand:{" "}
+                    <span className="font-semibold text-[#20332B]">
+                      {brandName}
+                    </span>
                   </p>
                 )}
 
@@ -744,7 +746,10 @@ function ProductDetails() {
                   )}
 
                   {message && (
-                    <p role="status" className="mt-3 text-sm font-medium text-[#287A50]">
+                    <p
+                      role="status"
+                      className="mt-3 text-sm font-medium text-[#287A50]"
+                    >
                       {message}
                     </p>
                   )}
@@ -989,6 +994,9 @@ function ProductDetails() {
                 </div>
               </section>
             )}
+
+            {/* Device Compatibility and Public Customer Reviews */}
+            <ProductCompatibilityReviews productId={product._id} />
 
             <div className="mt-8">
               <Link

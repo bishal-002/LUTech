@@ -19,6 +19,7 @@ import AdminTwoFactor from "./pages/public/AdminTwoFactor";
 import NotFound from "./pages/public/NotFound";
 import CatalogDirectory from "./pages/public/CatalogDirectory";
 import CatalogBrowse from "./pages/public/CatalogBrowse";
+import CompatibleProducts from "./pages/public/CompatibleProducts";
 
 // Customer Pages
 import Cart from "./pages/customer/Cart";
@@ -197,6 +198,10 @@ function App() {
 
           <Route path="/categories/:slug" element={<CatalogBrowse type="category" />} />
           <Route path="/brands/:slug" element={<CatalogBrowse type="brand" />} />
+          <Route
+            path="/compatible-products"
+            element={<CompatibleProducts />}
+          />
 
           {/* CUSTOMER ACCOUNT */}
           <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
