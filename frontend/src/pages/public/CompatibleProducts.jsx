@@ -1,6 +1,6 @@
 
-import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
@@ -9,6 +9,7 @@ import ProductCard from "../../components/ProductCard";
 
 import {
   getCatalogDevices,
+  getCatalogDeviceById,
   getCompatibleProducts,
 } from "../../services/productService";
 
@@ -28,18 +29,81 @@ const DEVICE_TYPES = [
   ["other", "Other"],
 ];
 
+const DEVICE_PAGE_SIZE = 12;
+const PRODUCT_PAGE_SIZE = 12;
+
+function getDeviceName(device) {
+  return [device?.brand, device?.model]
+    .filter(Boolean)
+    .join(" ") || "Selected device";
+}
+
+function getDeviceTypeLabel(value) {
+  if (!value) return "Device";
+
+  return value
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+function Pagination({
+  page,
+  totalPages,
+  onPrevious,
+  onNext,
+}) {
+  if (totalPages <= 1) return null;
+
+  return (
+    <div className="mt-6 flex items-center justify-between border-t border-[#E5E9E5] pt-5">
+      <button
+        type="button"
+        disabled={page <= 1}
+        onClick={onPrevious}
+        className="rounded-lg border border-[#D5DED7] bg-white px-4 py-2 text-sm font-semibold text-[#20332B] transition hover:bg-[#F4F6F4] disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        Previous
+      </button>
+
+      <span className="text-xs text-[#68766F]">
+        Page {page} of {totalPages}
+      </span>
+
+      <button
+        type="button"
+        disabled={page >= totalPages}
+        onClick={onNext}
+        className="rounded-lg border border-[#D5DED7] bg-white px-4 py-2 text-sm font-semibold text-[#20332B] transition hover:bg-[#F4F6F4] disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        Next
+      </button>
+    </div>
+  );
+}
+
 export default function CompatibleProducts() {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [search, setSearch] = useState("");
+  const requestedDeviceId = searchParams.get("deviceId");
+
+  // Device search
+  const [searchInput, setSearchInput] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [deviceType, setDeviceType] = useState("");
+
   const [devices, setDevices] = useState([]);
   const [devicePage, setDevicePage] = useState(1);
   const [deviceTotalPages, setDeviceTotalPages] = useState(1);
   const [deviceLoading, setDeviceLoading] = useState(true);
   const [deviceError, setDeviceError] = useState("");
 
+  // Selected device
   const [selectedDevice, setSelectedDevice] = useState(null);
+  const [selectedDeviceLoading, setSelectedDeviceLoading] =
+    useState(false);
+  const [selectedDeviceError, setSelectedDeviceError] = useState("");
+
+  // Compatible products
   const [products, setProducts] = useState([]);
   const [productPage, setProductPage] = useState(1);
   const [productTotalPages, setProductTotalPages] = useState(1);
@@ -47,57 +111,157 @@ export default function CompatibleProducts() {
   const [productLoading, setProductLoading] = useState(false);
   const [productError, setProductError] = useState("");
 
-  const requestedDeviceId = searchParams.get("deviceId");
+  const deviceRequestRef = useRef(0);
+  const productRequestRef = useRef(0);
+  const selectedDeviceRequestRef = useRef(0);
+
+  // --------------------------------------------------
+  // LOAD DEVICE CATALOGUE
+  // --------------------------------------------------
 
   const loadDevices = useCallback(async () => {
+    const requestId = ++deviceRequestRef.current;
+
     setDeviceLoading(true);
     setDeviceError("");
 
     try {
       const response = await getCatalogDevices({
-        search: search.trim() || undefined,
+        search: appliedSearch || undefined,
         deviceType: deviceType || undefined,
         page: devicePage,
-        limit: 12,
+        limit: DEVICE_PAGE_SIZE,
       });
 
-      const items = Array.isArray(response?.devices)
-        ? response.devices
-        : [];
+      if (requestId !== deviceRequestRef.current) return;
 
-      setDevices(items);
-      setDeviceTotalPages(response?.totalPages || 1);
-
-      if (requestedDeviceId) {
-        const match = items.find(
-          (device) => String(device._id) === requestedDeviceId
-        );
-
-        if (match) {
-          setSelectedDevice(match);
-        }
-      }
-    } catch (err) {
-      setDeviceError(
-        err.response?.data?.message ||
-          "Unable to load the device catalog."
+      setDevices(
+        Array.isArray(response?.devices)
+          ? response.devices
+          : []
       );
+
+      setDeviceTotalPages(
+        Math.max(1, Number(response?.totalPages || 1))
+      );
+    } catch (error) {
+      if (requestId !== deviceRequestRef.current) return;
+
+      setDeviceError(
+        error.response?.data?.message ||
+          "Unable to load the device catalogue."
+      );
+
+      setDevices([]);
+      setDeviceTotalPages(1);
     } finally {
-      setDeviceLoading(false);
+      if (requestId === deviceRequestRef.current) {
+        setDeviceLoading(false);
+      }
     }
-  }, [search, deviceType, devicePage, requestedDeviceId]);
+  }, [appliedSearch, deviceType, devicePage]);
 
   useEffect(() => {
     loadDevices();
+
+    return () => {
+      deviceRequestRef.current += 1;
+    };
   }, [loadDevices]);
+
+  // --------------------------------------------------
+  // LOAD DEVICE FROM A DIRECT URL
+  // --------------------------------------------------
+
+  useEffect(() => {
+    if (!requestedDeviceId) {
+      setSelectedDevice(null);
+      setSelectedDeviceError("");
+      setSelectedDeviceLoading(false);
+      return;
+    }
+
+    if (
+      selectedDevice &&
+      String(selectedDevice._id) === requestedDeviceId
+    ) {
+      return;
+    }
+
+    let active = true;
+    const requestId = ++selectedDeviceRequestRef.current;
+
+    const loadRequestedDevice = async () => {
+      setSelectedDeviceLoading(true);
+      setSelectedDeviceError("");
+
+      try {
+        const response = await getCatalogDeviceById(requestedDeviceId);
+
+        if (
+          !active ||
+          requestId !== selectedDeviceRequestRef.current
+        ) {
+          return;
+        }
+
+        const device =
+          response?.device ||
+          response?.catalogueDevice ||
+          response;
+
+        if (!device?._id) {
+          throw new Error("The requested device was not found.");
+        }
+
+        setSelectedDevice(device);
+        setProductPage(1);
+      } catch (error) {
+        if (
+          !active ||
+          requestId !== selectedDeviceRequestRef.current
+        ) {
+          return;
+        }
+
+        setSelectedDevice(null);
+        setSelectedDeviceError(
+          error.response?.data?.message ||
+            error.message ||
+            "Unable to load the requested device."
+        );
+      } finally {
+        if (
+          active &&
+          requestId === selectedDeviceRequestRef.current
+        ) {
+          setSelectedDeviceLoading(false);
+        }
+      }
+    };
+
+    loadRequestedDevice();
+
+    return () => {
+      active = false;
+    };
+  }, [requestedDeviceId, selectedDevice]);
+
+  // --------------------------------------------------
+  // LOAD COMPATIBLE PRODUCTS
+  // --------------------------------------------------
 
   const loadCompatibleProducts = useCallback(async () => {
     if (!selectedDevice?._id) {
       setProducts([]);
       setProductTotal(0);
       setProductTotalPages(1);
+      setProductError("");
+      setProductLoading(false);
       return;
     }
+
+    const requestId = ++productRequestRef.current;
 
     setProductLoading(true);
     setProductError("");
@@ -108,88 +272,160 @@ export default function CompatibleProducts() {
         {
           params: {
             page: productPage,
-            limit: 12,
+            limit: PRODUCT_PAGE_SIZE,
           },
         }
       );
+
+      if (requestId !== productRequestRef.current) return;
 
       setProducts(
         Array.isArray(response?.products)
           ? response.products
           : []
       );
-      setProductTotal(response?.total || 0);
-      setProductTotalPages(response?.totalPages || 1);
-    } catch (err) {
+
+      setProductTotal(Number(response?.total || 0));
+
+      setProductTotalPages(
+        Math.max(1, Number(response?.totalPages || 1))
+      );
+    } catch (error) {
+      if (requestId !== productRequestRef.current) return;
+
       setProductError(
-        err.response?.data?.message ||
+        error.response?.data?.message ||
           "Unable to load compatible products."
       );
+
       setProducts([]);
+      setProductTotal(0);
+      setProductTotalPages(1);
     } finally {
-      setProductLoading(false);
+      if (requestId === productRequestRef.current) {
+        setProductLoading(false);
+      }
     }
   }, [selectedDevice, productPage]);
 
   useEffect(() => {
     loadCompatibleProducts();
+
+    return () => {
+      productRequestRef.current += 1;
+    };
   }, [loadCompatibleProducts]);
 
+  // --------------------------------------------------
+  // USER ACTIONS
+  // --------------------------------------------------
+
+  const handleSearch = (event) => {
+    event.preventDefault();
+
+    setAppliedSearch(searchInput.trim());
+    setDevicePage(1);
+  };
+
+  const handleDeviceTypeChange = (event) => {
+    setDeviceType(event.target.value);
+    setDevicePage(1);
+  };
+
   const chooseDevice = (device) => {
+    if (!device?._id) return;
+
     setSelectedDevice(device);
+    setSelectedDeviceError("");
     setProductPage(1);
+    setProducts([]);
     setSearchParams({ deviceId: device._id });
   };
 
-  const submitSearch = (event) => {
-    event.preventDefault();
+  const clearSelectedDevice = () => {
+    setSelectedDevice(null);
+    setSelectedDeviceError("");
+    setProducts([]);
+    setProductTotal(0);
+    setProductPage(1);
+    setSearchParams({});
+  };
+
+  const clearFilters = () => {
+    setSearchInput("");
+    setAppliedSearch("");
+    setDeviceType("");
     setDevicePage(1);
   };
+
+  const hasFilters = Boolean(appliedSearch || deviceType);
+
+  // --------------------------------------------------
+  // RENDER
+  // --------------------------------------------------
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F4F6F4]">
       <Navbar />
 
       <main className="page-container flex-1 py-8">
+        {/* Page heading */}
         <div className="mb-8">
           <p className="text-xs font-bold uppercase tracking-wider text-[#B9533B]">
             Find the right fit
           </p>
+
           <h1 className="mt-2 text-2xl font-extrabold text-[#20332B] sm:text-3xl">
-            Browse Compatible Products
+            Device Compatibility Finder
           </h1>
+
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[#68766F]">
-            Choose your device to find products listed as compatible with it.
-            Compatibility information is based on the product data provided by sellers.
+            Select your device to discover products that sellers have
+            listed as compatible with it. Results are based on LUTech's
+            device catalogue and product compatibility information.
           </p>
         </div>
 
+        {/* Device search */}
         <section className="rounded-xl border border-[#E5E9E5] bg-white p-5 sm:p-6">
-          <h2 className="text-lg font-bold text-[#20332B]">
-            Find your device
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#B9533B]">
+                Step 1
+              </p>
+
+              <h2 className="mt-1 text-lg font-bold text-[#20332B]">
+                Find your device
+              </h2>
+            </div>
+
+            <Link
+              to="/account/my-gear"
+              className="text-sm font-semibold text-[#B9533B] hover:underline"
+            >
+              Manage My Gear →
+            </Link>
+          </div>
 
           <form
-            onSubmit={submitSearch}
-            className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-[1fr_220px_auto]"
+            onSubmit={handleSearch}
+            className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-[1fr_220px_auto]"
           >
             <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search brand, model or model number"
-              className="min-w-0 rounded-lg border border-[#D5DED7] px-4 py-3 text-sm outline-none focus:border-[#1A2E26]"
+              type="search"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Search device brand, model or model number"
+              className="min-w-0 rounded-lg border border-[#D5DED7] px-4 py-3 text-sm outline-none transition focus:border-[#1A2E26] focus:ring-4 focus:ring-[#1A2E26]/10"
             />
 
             <select
               value={deviceType}
-              onChange={(event) => {
-                setDeviceType(event.target.value);
-                setDevicePage(1);
-              }}
+              onChange={handleDeviceTypeChange}
               className="rounded-lg border border-[#D5DED7] bg-white px-3 py-3 text-sm outline-none focus:border-[#1A2E26]"
             >
               {DEVICE_TYPES.map(([value, label]) => (
-                <option key={value} value={value}>
+                <option key={value || "all"} value={value}>
                   {label}
                 </option>
               ))}
@@ -197,129 +433,242 @@ export default function CompatibleProducts() {
 
             <button
               type="submit"
-              className="rounded-lg bg-[#1A2E26] px-6 py-3 text-sm font-semibold text-white hover:bg-[#294438]"
+              className="rounded-lg bg-[#1A2E26] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#294438]"
             >
               Search Devices
             </button>
           </form>
 
-          {deviceLoading ? (
-            <div className="py-8">
-              <Loader message="Loading devices..." />
-            </div>
-          ) : deviceError ? (
-            <div className="py-6">
-              <p role="alert" className="text-sm text-red-700">
-                {deviceError}
-              </p>
+          {hasFilters && (
+            <div className="mt-3 flex justify-end">
               <button
                 type="button"
-                onClick={loadDevices}
-                className="mt-2 text-sm font-semibold text-[#B9533B]"
+                onClick={clearFilters}
+                className="text-xs font-semibold text-[#B9533B] hover:underline"
               >
-                Try again
+                Clear search filters
               </button>
             </div>
-          ) : devices.length === 0 ? (
-            <p className="py-8 text-center text-sm text-[#68766F]">
-              No devices match your search.
-            </p>
-          ) : (
-            <>
-              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {devices.map((device) => {
-                  const active =
-                    selectedDevice?._id === device._id;
-
-                  return (
-                    <button
-                      type="button"
-                      key={device._id}
-                      onClick={() => chooseDevice(device)}
-                      className={`rounded-lg border p-4 text-left transition ${
-                        active
-                          ? "border-[#1A2E26] bg-[#F0F5F1] ring-1 ring-[#1A2E26]"
-                          : "border-[#E5E9E5] hover:border-[#AAB9AE]"
-                      }`}
-                    >
-                      <span className="text-xs font-semibold uppercase tracking-wider text-[#B9533B]">
-                        {device.deviceType?.replaceAll("_", " ")}
-                      </span>
-                      <span className="mt-2 block font-bold text-[#20332B]">
-                        {device.brand} {device.model}
-                      </span>
-                      {device.modelNumber && (
-                        <span className="mt-1 block text-xs text-[#89958D]">
-                          Model: {device.modelNumber}
-                        </span>
-                      )}
-                      {device.releaseYear && (
-                        <span className="mt-1 block text-xs text-[#89958D]">
-                          Release year: {device.releaseYear}
-                        </span>
-                      )}
-                      <span className="mt-3 block text-xs font-semibold text-[#B9533B]">
-                        {active ? "Selected device" : "View compatible products →"}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {deviceTotalPages > 1 && (
-                <div className="mt-5 flex items-center justify-between border-t border-[#E5E9E5] pt-4">
-                  <button
-                    type="button"
-                    disabled={devicePage <= 1}
-                    onClick={() => setDevicePage((page) => page - 1)}
-                    className="rounded-lg border border-[#D5DED7] px-4 py-2 text-sm font-semibold disabled:opacity-40"
-                  >
-                    Previous
-                  </button>
-                  <span className="text-xs text-[#68766F]">
-                    Page {devicePage} of {deviceTotalPages}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={devicePage >= deviceTotalPages}
-                    onClick={() => setDevicePage((page) => page + 1)}
-                    className="rounded-lg border border-[#D5DED7] px-4 py-2 text-sm font-semibold disabled:opacity-40"
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
-            </>
           )}
-        </section>
 
-        <section className="mt-8">
-          {selectedDevice ? (
-            <>
-              <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#B9533B]">
-                    Selected device
-                  </p>
-                  <h2 className="mt-1 text-xl font-bold text-[#20332B]">
-                    {selectedDevice.brand} {selectedDevice.model}
-                  </h2>
-                  <p className="mt-1 text-sm text-[#68766F]">
-                    {productTotal} compatible product(s) found
-                  </p>
-                </div>
+          <div className="mt-6 border-t border-[#E5E9E5] pt-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-[#20332B]">
+                Available devices
+              </h3>
+
+              <span className="text-xs text-[#89958D]">
+                {devices.length} device(s) on this page
+              </span>
+            </div>
+
+            {deviceLoading ? (
+              <div className="py-8">
+                <Loader message="Loading device catalogue..." />
+              </div>
+            ) : deviceError ? (
+              <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+                <p role="alert" className="text-sm text-red-700">
+                  {deviceError}
+                </p>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedDevice(null);
-                    setSearchParams({});
-                    setProducts([]);
-                  }}
-                  className="text-sm font-semibold text-[#B9533B] hover:underline"
+                  onClick={loadDevices}
+                  className="mt-3 text-sm font-semibold text-red-800 underline"
                 >
-                  Clear selection
+                  Try again
                 </button>
+              </div>
+            ) : devices.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-[#D5DED7] bg-[#F9FAF9] px-5 py-10 text-center">
+                <p className="font-semibold text-[#20332B]">
+                  No devices found
+                </p>
+
+                <p className="mt-2 text-sm text-[#68766F]">
+                  Try another brand, model or device type.
+                </p>
+
+                {hasFilters && (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="mt-4 text-sm font-semibold text-[#B9533B] hover:underline"
+                  >
+                    Clear filters
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {devices.map((device) => {
+                    const active =
+                      String(selectedDevice?._id) === String(device._id);
+
+                    return (
+                      <button
+                        type="button"
+                        key={device._id}
+                        onClick={() => chooseDevice(device)}
+                        aria-pressed={active}
+                        className={`rounded-lg border p-4 text-left transition ${
+                          active
+                            ? "border-[#1A2E26] bg-[#F0F5F1] ring-1 ring-[#1A2E26]"
+                            : "border-[#E5E9E5] bg-white hover:border-[#AAB9AE] hover:bg-[#FAFBFA]"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs font-semibold uppercase tracking-wider text-[#B9533B]">
+                            {getDeviceTypeLabel(device.deviceType)}
+                          </span>
+
+                          {active && (
+                            <span className="rounded-full bg-[#E5EDE7] px-2 py-1 text-[10px] font-bold text-[#1A2E26]">
+                              Selected
+                            </span>
+                          )}
+                        </div>
+
+                        <span className="mt-2 block font-bold text-[#20332B]">
+                          {getDeviceName(device)}
+                        </span>
+
+                        {device.modelNumber && (
+                          <span className="mt-1 block text-xs text-[#89958D]">
+                            Model number: {device.modelNumber}
+                          </span>
+                        )}
+
+                        {device.releaseYear && (
+                          <span className="mt-1 block text-xs text-[#89958D]">
+                            Release year: {device.releaseYear}
+                          </span>
+                        )}
+
+                        <span className="mt-3 block text-xs font-semibold text-[#B9533B]">
+                          {active
+                            ? "Showing compatible products"
+                            : "Find compatible products →"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <Pagination
+                  page={devicePage}
+                  totalPages={deviceTotalPages}
+                  onPrevious={() =>
+                    setDevicePage((current) => Math.max(1, current - 1))
+                  }
+                  onNext={() =>
+                    setDevicePage((current) =>
+                      Math.min(deviceTotalPages, current + 1)
+                    )
+                  }
+                />
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* Compatible products */}
+        <section className="mt-8">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#B9533B]">
+                Step 2
+              </p>
+
+              <h2 className="mt-1 text-xl font-bold text-[#20332B]">
+                Compatible products
+              </h2>
+            </div>
+
+            {selectedDevice && (
+              <button
+                type="button"
+                onClick={clearSelectedDevice}
+                className="text-sm font-semibold text-[#B9533B] hover:underline"
+              >
+                Clear selected device
+              </button>
+            )}
+          </div>
+
+          {selectedDeviceLoading ? (
+            <div className="rounded-xl border border-[#E5E9E5] bg-white p-8">
+              <Loader message="Loading selected device..." />
+            </div>
+          ) : selectedDeviceError ? (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-5">
+              <p role="alert" className="text-sm text-red-700">
+                {selectedDeviceError}
+              </p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (requestedDeviceId) {
+                    setSearchParams({
+                      deviceId: requestedDeviceId,
+                    });
+                    setSelectedDevice(null);
+                  }
+                }}
+                className="mt-3 text-sm font-semibold text-red-800 underline"
+              >
+                Try loading this device again
+              </button>
+            </div>
+          ) : !selectedDevice ? (
+            <div className="rounded-xl border border-dashed border-[#C9D3CB] bg-white p-10 text-center">
+              <div className="text-3xl" aria-hidden="true">
+                💻
+              </div>
+
+              <h3 className="mt-3 font-bold text-[#20332B]">
+                Select a device to continue
+              </h3>
+
+              <p className="mt-2 text-sm text-[#68766F]">
+                Choose a device above to see products listed as compatible with it.
+              </p>
+
+              <Link
+                to="/account/my-gear"
+                className="mt-4 inline-flex text-sm font-semibold text-[#B9533B] hover:underline"
+              >
+                View your saved devices →
+              </Link>
+            </div>
+          ) : (
+            <>
+              <div className="mb-5 rounded-xl border border-[#DCE6DE] bg-[#F0F5F1] p-4 sm:p-5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#68766F]">
+                  Selected device
+                </p>
+
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-bold text-[#20332B]">
+                      {getDeviceName(selectedDevice)}
+                    </h3>
+
+                    <p className="mt-1 text-xs text-[#68766F]">
+                      {getDeviceTypeLabel(selectedDevice.deviceType)}
+                      {selectedDevice.modelNumber
+                        ? ` · ${selectedDevice.modelNumber}`
+                        : ""}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg bg-white px-3 py-2 text-sm font-bold text-[#1A2E26]">
+                    {productTotal} found
+                  </div>
+                </div>
               </div>
 
               {productLoading ? (
@@ -327,14 +676,15 @@ export default function CompatibleProducts() {
                   <Loader message="Finding compatible products..." />
                 </div>
               ) : productError ? (
-                <div className="rounded-xl border border-[#E5E9E5] bg-white p-6">
+                <div className="rounded-xl border border-red-200 bg-red-50 p-5">
                   <p role="alert" className="text-sm text-red-700">
                     {productError}
                   </p>
+
                   <button
                     type="button"
                     onClick={loadCompatibleProducts}
-                    className="mt-2 text-sm font-semibold text-[#B9533B]"
+                    className="mt-3 text-sm font-semibold text-red-800 underline"
                   >
                     Try again
                   </button>
@@ -344,8 +694,10 @@ export default function CompatibleProducts() {
                   <h3 className="font-bold text-[#20332B]">
                     No compatible products found
                   </h3>
-                  <p className="mt-2 text-sm text-[#68766F]">
-                    There are currently no approved products listed for this device.
+
+                  <p className="mt-2 text-sm leading-6 text-[#68766F]">
+                    This device is available in the catalogue, but there
+                    are currently no approved products listed as compatible.
                   </p>
                 </div>
               ) : (
@@ -359,41 +711,23 @@ export default function CompatibleProducts() {
                     ))}
                   </div>
 
-                  {productTotalPages > 1 && (
-                    <div className="mt-6 flex items-center justify-between">
-                      <button
-                        type="button"
-                        disabled={productPage <= 1}
-                        onClick={() => setProductPage((page) => page - 1)}
-                        className="rounded-lg border border-[#D5DED7] bg-white px-4 py-2 text-sm font-semibold disabled:opacity-40"
-                      >
-                        Previous
-                      </button>
-                      <span className="text-xs text-[#68766F]">
-                        Page {productPage} of {productTotalPages}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={productPage >= productTotalPages}
-                        onClick={() => setProductPage((page) => page + 1)}
-                        className="rounded-lg border border-[#D5DED7] bg-white px-4 py-2 text-sm font-semibold disabled:opacity-40"
-                      >
-                        Next
-                      </button>
-                    </div>
-                  )}
+                  <Pagination
+                    page={productPage}
+                    totalPages={productTotalPages}
+                    onPrevious={() =>
+                      setProductPage((current) =>
+                        Math.max(1, current - 1)
+                      )
+                    }
+                    onNext={() =>
+                      setProductPage((current) =>
+                        Math.min(productTotalPages, current + 1)
+                      )
+                    }
+                  />
                 </>
               )}
             </>
-          ) : (
-            <div className="rounded-xl border border-dashed border-[#C9D3CB] bg-white p-8 text-center">
-              <h2 className="font-bold text-[#20332B]">
-                Select a device to continue
-              </h2>
-              <p className="mt-2 text-sm text-[#68766F]">
-                Compatible products will appear here after you choose a device above.
-              </p>
-            </div>
           )}
         </section>
       </main>
