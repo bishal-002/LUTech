@@ -1,4 +1,3 @@
-
 import axiosClient from "../api/axiosClient";
 
 // ======================================================
@@ -12,6 +11,20 @@ export const getProducts = async (config = {}) => {
 
 export const getProductById = async (id) => {
   const response = await axiosClient.get(`/products/${id}`);
+  return response.data;
+};
+
+// ======================================================
+// PUBLIC CATALOG
+// ======================================================
+
+export const getCategories = async () => {
+  const response = await axiosClient.get("/catalog/categories");
+  return response.data;
+};
+
+export const getBrands = async () => {
+  const response = await axiosClient.get("/catalog/brands");
   return response.data;
 };
 
@@ -44,10 +57,7 @@ export const getProductCompatibility = async (productId) => {
   return response.data;
 };
 
-export const getCompatibleProducts = async (
-  deviceId,
-  config = {}
-) => {
+export const getCompatibleProducts = async (deviceId, config = {}) => {
   const response = await axiosClient.get(
     `/products/compatible/${deviceId}`,
     config
@@ -127,10 +137,5 @@ export const uploadProductVerificationProof = async (id, file) => {
 
 export const getSellerMasterBrands = async () => {
   const response = await axiosClient.get("/catalog/seller/master-brands");
-  return response.data;
-};
-
-export const getCategories = async () => {
-  const response = await axiosClient.get("/catalog/categories");
   return response.data;
 };
