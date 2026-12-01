@@ -16,6 +16,8 @@ import gamingImage from "../../assets/categories/gaming.webp";
 import accessoriesImage from "../../assets/categories/accessories.webp";
 import finalShoppingBanner from "../../assets/final-shopping-banner.png";
 
+import HomeCatalogs from "../../components/public/HomeCatalogs";
+
 const benefits = [
   {
     number: "01",
@@ -344,79 +346,8 @@ function Home() {
         </section>
 
 
-        {/* Shop by Category */}
-        <section className="bg-[#F4F6F4] py-16 sm:py-20">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-
-            {/* Section Heading */}
-            <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#B9533B]">
-                  Find What You Need
-                </p>
-
-                <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#20332B] sm:text-4xl">
-                  Shop by Category
-                </h2>
-
-                <p className="mt-3 max-w-xl text-sm leading-7 text-[#68766F]">
-                  Explore our range of technology products and find the
-                  right devices and accessories for your everyday needs.
-                </p>
-              </div>
-
-              <Link
-                to="/products"
-                className="inline-flex w-fit items-center gap-2 text-sm font-bold text-[#1A2E26] transition hover:text-[#B9533B]"
-              >
-                Explore all products
-                <span aria-hidden="true">→</span>
-              </Link>
-            </div>
-
-            {/* Category Cards */}
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-              {categories.map((category) => (
-                <Link
-                  key={category.name}
-                  to="/products"
-                  className="group overflow-hidden rounded-2xl border border-[#E5E9E5] bg-white transition duration-300 hover:-translate-y-1 hover:border-[#C7D5CA] hover:shadow-xl"
-                >
-                  {/* Category Image */}
-                  <div className="h-40 overflow-hidden bg-[#E9EDE8] sm:h-44">
-                    <img
-                      src={category.image}
-                      alt={category.name}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
-                    />
-                  </div>
-
-                  {/* Category Information */}
-                  <div className="p-3 sm:p-4">
-                    <div className="mb-2 flex items-center justify-between">
-                      <span className="text-[10px] font-bold tracking-widest text-[#B9533B]">
-                        {category.number}
-                      </span>
-
-                      <span className="text-lg text-[#68766F] transition duration-300 group-hover:translate-x-1 group-hover:text-[#B9533B]">
-                        →
-                      </span>
-                    </div>
-
-                    <h3 className="text-sm font-bold leading-5 text-[#20332B] sm:text-base">
-                      {category.name}
-                    </h3>
-
-                    <p className="mt-1 text-xs leading-5 text-[#68766F]">
-                      {category.description}
-                    </p>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
+        {/* Dynamic Categories and Brands */}
+        <HomeCatalogs />
 
 
         {/* Product Loading Error */}

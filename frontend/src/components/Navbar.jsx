@@ -64,7 +64,11 @@ function Navbar() {
     (path !== "/" && location.pathname.startsWith(`${path}/`));
 
   // Keep the main navigation compact.
-  const navItems = [{ label: "Products", path: "/products" }];
+  const navItems = [
+    { label: "Products", path: "/products" },
+    { label: "Categories", path: "/categories" },
+    { label: "Brands", path: "/brands" },
+  ];
 
   // Guest navigation.
   if (!userInfo) {
@@ -91,9 +95,9 @@ function Navbar() {
   const accountItems = [
     ...(isCustomer
       ? customerAccountLinks.map((item) => ({
-          label: item.label,
-          onClick: () => navigate(item.path),
-        }))
+        label: item.label,
+        onClick: () => navigate(item.path),
+      }))
       : []),
     { type: "divider" },
     {
@@ -225,11 +229,10 @@ function Navbar() {
                 to={item.path}
                 onClick={() => setMenuOpen(false)}
                 aria-current={isActive(item.path) ? "page" : undefined}
-                className={`rounded-lg px-3 py-3 text-sm font-medium no-underline transition-colors ${
-                  isActive(item.path)
+                className={`rounded-lg px-3 py-3 text-sm font-medium no-underline transition-colors ${isActive(item.path)
                     ? "bg-[#E5EDE7] text-[#1A2E26]"
                     : "text-[#68766F] hover:bg-[#E5EDE7] hover:text-[#1A2E26]"
-                }`}
+                  }`}
               >
                 {item.label}
               </Link>
@@ -250,9 +253,8 @@ function Navbar() {
                 <span>My Account</span>
 
                 <span
-                  className={`text-xs transition-transform ${
-                    accountLinksOpen ? "rotate-180" : ""
-                  }`}
+                  className={`text-xs transition-transform ${accountLinksOpen ? "rotate-180" : ""
+                    }`}
                 >
                   ▼
                 </span>
@@ -268,11 +270,10 @@ function Navbar() {
                       aria-current={
                         isActive(item.path) ? "page" : undefined
                       }
-                      className={`rounded-lg px-3 py-2.5 text-sm font-medium no-underline transition-colors ${
-                        isActive(item.path)
+                      className={`rounded-lg px-3 py-2.5 text-sm font-medium no-underline transition-colors ${isActive(item.path)
                           ? "bg-[#E5EDE7] text-[#1A2E26]"
                           : "text-[#68766F] hover:bg-[#E5EDE7] hover:text-[#1A2E26]"
-                      }`}
+                        }`}
                     >
                       {item.label}
                     </Link>

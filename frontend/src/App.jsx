@@ -17,6 +17,8 @@ import VerifyOTP from "./pages/public/VerifyOTP";
 import AdminLogin from "./pages/public/AdminLogin";
 import AdminTwoFactor from "./pages/public/AdminTwoFactor";
 import NotFound from "./pages/public/NotFound";
+import CatalogDirectory from "./pages/public/CatalogDirectory";
+import CatalogBrowse from "./pages/public/CatalogBrowse";
 
 // Customer Pages
 import Cart from "./pages/customer/Cart";
@@ -190,6 +192,11 @@ function App() {
           <Route path="/products" element={<Products />} />
           <Route path="/product/:id" element={<ProductDetails />} />
           <Route path="/products/:id" element={<ProductDetails />} />
+          <Route path="/categories" element={<CatalogDirectory type="category" />} />
+          <Route path="/brands" element={<CatalogDirectory type="brand" />} />
+
+          <Route path="/categories/:slug" element={<CatalogBrowse type="category" />} />
+          <Route path="/brands/:slug" element={<CatalogBrowse type="brand" />} />
 
           {/* CUSTOMER ACCOUNT */}
           <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
