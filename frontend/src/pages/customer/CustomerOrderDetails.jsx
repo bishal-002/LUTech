@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
+import OrderProductReview from "../../components/customer/OrderProductReview";
 
 import { getCustomerOrder } from "../../services/orderService";
 
@@ -416,7 +417,6 @@ function CustomerOrderDetails() {
       <Navbar />
 
       <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-10">
-
         {/* Heading */}
         <div className="mb-7 border-b border-[#DCE3DC] pb-5">
           <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-[#89958D]">
@@ -501,7 +501,6 @@ function CustomerOrderDetails() {
           </div>
         ) : (
           <div className="space-y-6">
-
             {/* Order Overview */}
             <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 shadow-sm sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -601,13 +600,13 @@ function CustomerOrderDetails() {
               )}
             </section>
 
-            {/* Ordered Items */}
+            {/* Ordered Items and Review Forms */}
             <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 shadow-sm sm:p-7">
               <h2 className="mb-5 text-lg font-bold text-[#20332B]">
                 Ordered Products
               </h2>
 
-              <div className="space-y-4">
+              <div className="space-y-5">
                 {items.map((item, index) => {
                   const snapshot = item.snapshot || {};
 
@@ -625,58 +624,65 @@ function CustomerOrderDetails() {
                   return (
                     <div
                       key={`${item.productId || itemName}-${index}`}
-                      className="flex min-w-0 flex-wrap items-center gap-4 border-b border-[#E5E9E5] pb-4 last:border-0 last:pb-0"
+                      className="border-b border-[#E5E9E5] pb-5 last:border-0 last:pb-0"
                     >
-                      <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#F4F6F4] p-2">
-                        {itemImage ? (
-                          <img
-                            src={itemImage}
-                            alt={itemName}
-                            className="h-full w-full object-contain"
-                          />
-                        ) : (
-                          <span className="text-[10px] text-[#89958D]">
-                            No image
-                          </span>
-                        )}
-                      </div>
+                      <div className="flex min-w-0 flex-wrap items-center gap-4">
+                        <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#F4F6F4] p-2">
+                          {itemImage ? (
+                            <img
+                              src={itemImage}
+                              alt={itemName}
+                              className="h-full w-full object-contain"
+                            />
+                          ) : (
+                            <span className="text-[10px] text-[#89958D]">
+                              No image
+                            </span>
+                          )}
+                        </div>
 
-                      <div className="min-w-0 flex-1">
-                        <p className="break-words text-sm font-bold text-[#20332B]">
-                          {itemName}
-                        </p>
-
-                        {snapshot.sku && (
-                          <p className="mt-1 text-xs text-[#89958D]">
-                            SKU: {snapshot.sku}
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-sm font-bold text-[#20332B]">
+                            {itemName}
                           </p>
-                        )}
 
-                        {snapshot.brand && (
-                          <p className="mt-1 text-xs text-[#89958D]">
-                            Brand: {snapshot.brand}
-                          </p>
-                        )}
-
-                        {snapshot.attributes &&
-                          Object.keys(snapshot.attributes).length > 0 && (
-                            <p className="mt-1 break-words text-xs text-[#68766F]">
-                              {Object.entries(snapshot.attributes)
-                                .map(([key, value]) => `${key}: ${value}`)
-                                .join(" / ")}
+                          {snapshot.sku && (
+                            <p className="mt-1 text-xs text-[#89958D]">
+                              SKU: {snapshot.sku}
                             </p>
                           )}
 
-                        <p className="mt-2 text-xs text-[#68766F]">
-                          {formatPrice(unitPrice)} × {quantity}
+                          {snapshot.brand && (
+                            <p className="mt-1 text-xs text-[#89958D]">
+                              Brand: {snapshot.brand}
+                            </p>
+                          )}
+
+                          {snapshot.attributes &&
+                            Object.keys(snapshot.attributes).length > 0 && (
+                              <p className="mt-1 break-words text-xs text-[#68766F]">
+                                {Object.entries(snapshot.attributes)
+                                  .map(([key, value]) => `${key}: ${value}`)
+                                  .join(" / ")}
+                              </p>
+                            )}
+
+                          <p className="mt-2 text-xs text-[#68766F]">
+                            {formatPrice(unitPrice)} × {quantity}
+                          </p>
+                        </div>
+
+                        <p className="shrink-0 text-sm font-extrabold text-[#1A2E26]">
+                          {formatPrice(
+                            Number(item.subtotal ?? unitPrice * quantity)
+                          )}
                         </p>
                       </div>
 
-                      <p className="shrink-0 text-sm font-extrabold text-[#1A2E26]">
-                        {formatPrice(
-                          Number(item.subtotal ?? unitPrice * quantity)
-                        )}
-                      </p>
+                      {/* Customer review form */}
+                      <div className="mt-4">
+                        <OrderProductReview order={order} item={item} />
+                      </div>
                     </div>
                   );
                 })}

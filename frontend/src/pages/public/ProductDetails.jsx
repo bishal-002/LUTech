@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import axiosClient from "../../api/axiosClient";
-
 import { getProductById } from "../../services/productService";
 
 import {
@@ -540,17 +539,18 @@ function ProductDetails() {
                   </p>
                 )}
 
-                {product.averageRating > 0 && (
-                  <div className="mt-3 flex items-center gap-2 text-sm">
-                    <span className="text-amber-500">★</span>
-                    <strong className="text-[#20332B]">
-                      {Number(product.averageRating).toFixed(1)} / 5
-                    </strong>
-                    <span className="text-[#89958D]">
-                      ({product.reviewCount || 0} reviews)
-                    </span>
-                  </div>
-                )}
+                {/* Rating summary */}
+                <div className="mt-3 flex items-center gap-2 text-sm">
+                  <span className="text-amber-500">★</span>
+
+                  <strong className="text-[#20332B]">
+                    {Number(product.averageRating || 0).toFixed(1)} / 5
+                  </strong>
+
+                  <span className="text-[#89958D]">
+                    ({Number(product.reviewCount || 0)} approved reviews)
+                  </span>
+                </div>
 
                 <div className="mt-5">
                   <p className="text-xs font-medium uppercase tracking-wider text-[#89958D]">
