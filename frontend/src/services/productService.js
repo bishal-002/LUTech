@@ -1,3 +1,4 @@
+
 import axiosClient from "../api/axiosClient";
 
 // ======================================================
@@ -94,14 +95,25 @@ export const deleteProduct = async (id) => {
 // PRODUCT MEDIA UPLOADS
 // ======================================================
 
+// Override axiosClient's default application/json header.
+// These requests must use multipart/form-data because the backend
+// uses Multer to receive the uploaded files.
+const multipartConfig = {
+  headers: {
+    "Content-Type": "multipart/form-data",
+  },
+};
+
 export const uploadProductImage = async (file, slot) => {
   const formData = new FormData();
+
   formData.append("image", file);
   formData.append("slot", slot);
 
   const response = await axiosClient.post(
     "/products/uploads/image",
-    formData
+    formData,
+    multipartConfig
   );
 
   return response.data;
@@ -109,11 +121,13 @@ export const uploadProductImage = async (file, slot) => {
 
 export const uploadProductVideo = async (file) => {
   const formData = new FormData();
+
   formData.append("video", file);
 
   const response = await axiosClient.post(
     "/products/uploads/video",
-    formData
+    formData,
+    multipartConfig
   );
 
   return response.data;
@@ -121,11 +135,13 @@ export const uploadProductVideo = async (file) => {
 
 export const uploadProductVerificationProof = async (id, file) => {
   const formData = new FormData();
+
   formData.append("proof", file);
 
   const response = await axiosClient.post(
     `/products/${id}/verification-proof`,
-    formData
+    formData,
+    multipartConfig
   );
 
   return response.data;
