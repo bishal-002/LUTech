@@ -56,6 +56,9 @@ const orderRoutes = require("./routes/orderRoutes");
 const customerOrderRoutes = require("./routes/customerOrderRoutes");
 const disputeRoutes = require("./routes/disputeRoutes");
 
+const walletRoutes = require("./routes/walletRoutes");
+const adminWalletRoutes = require("./routes/adminWalletRoutes");
+
 // ======================================================
 // APPLICATION
 // ======================================================
@@ -168,6 +171,9 @@ app.use("/api/disputes", disputeRoutes);
 // Existing order endpoints.
 app.use("/api/seller/orders", orderRoutes);
 app.use("/api/orders", customerOrderRoutes);
+
+app.use("/api/wallet", walletRoutes);
+app.use("/api/admin/wallet", adminWalletRoutes);
 
 // ======================================================
 // 404 HANDLER

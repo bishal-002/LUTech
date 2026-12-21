@@ -52,6 +52,7 @@ const ADMIN_PERMISSIONS = Object.freeze([
 
   // Finance
   "process_payouts",
+  "manage_wallet_deposits",
 ]);
 
 // ======================================================

@@ -10,6 +10,7 @@ const TWO_FACTOR_REQUIRED_PERMISSIONS = [
   "process_payouts",
   "resolve_disputes",
   "issue_refunds",
+  "manage_wallet_deposits",
 ];
 
 const requireAdminPermission = (requiredPermission) => {
