@@ -6,6 +6,16 @@ const Wallet = require("../models/Wallet");
 const WalletDeposit = require("../models/WalletDeposit");
 const WalletTransaction = require("../models/WalletTransaction");
 
+const {
+  storeWalletReceipt,
+  deleteWalletReceipt,
+} = require("../services/walletReceiptStorageService");
+
+const {
+  parseMoneyToPoisha,
+  poishaToMoney,
+} = require("../services/walletMoneyService");
+
 const roundMoney = (value) =>
   Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
@@ -65,25 +75,47 @@ const decryptAccountNumber = (account) => {
   ]).toString("utf8");
 };
 
+
 const getOrCreateWallet = async (customerId, session = null) => {
-  let query = Wallet.findOne({ customerId });
+  const options = {
+    upsert: true,
+    new: true,
+    setDefaultsOnInsert: true,
+    runValidators: true,
+  };
 
-  if (session) query = query.session(session);
-
-  let wallet = await query;
-
-  if (!wallet) {
-    wallet = new Wallet({
-      customerId,
-      balance: 0,
-      bankAccounts: [],
-    });
-
-    await wallet.save(session ? { session } : {});
+  if (session) {
+    options.session = session;
   }
 
-  return wallet;
+  try {
+    return await Wallet.findOneAndUpdate(
+      { customerId },
+      {
+        $setOnInsert: {
+          customerId,
+          balance: 0,
+          bankAccounts: [],
+        },
+      },
+      options
+    );
+  } catch (error) {
+    // Handle a concurrent first-time wallet creation.
+    if (error.code === 11000 && !session) {
+      const existingWallet = await Wallet.findOne({
+        customerId,
+      });
+
+      if (existingWallet) {
+        return existingWallet;
+      }
+    }
+
+    throw error;
+  }
 };
+
 
 const safeBankAccount = (account) => ({
   _id: account._id,
@@ -278,7 +310,23 @@ const createDepositRequest = async (req, res) => {
       });
     }
 
-    const amount = roundMoney(Number(req.body.amount));
+    let amountPoisha;
+
+    try {
+      amountPoisha = parseMoneyToPoisha(req.body.amount);
+    } catch (error) {
+      return res.status(400).json({
+        message: "Enter a valid deposit amount with up to two decimal places.",
+      });
+    }
+
+    if (amountPoisha < 100 || amountPoisha > 100000000) {
+      return res.status(400).json({
+        message: "Deposit amount must be between ৳1 and ৳1,000,000.",
+      });
+    }
+
+    const amount = poishaToMoney(amountPoisha);
     const bankAccountId = req.body.bankAccountId;
     const senderBankName = String(
       req.body.senderBankName || ""
@@ -335,6 +383,17 @@ const createDepositRequest = async (req, res) => {
       customerId: req.user._id,
       walletId: wallet._id,
       bankAccountId: bankAccount._id,
+
+      // Preserve the bank account details as they were
+      // when the customer submitted this deposit.
+      bankAccountSnapshot: {
+        bankName: bankAccount.bankName,
+        accountHolderName: bankAccount.accountHolderName,
+        branchName: bankAccount.branchName || "",
+        routingNumber: bankAccount.routingNumber || "",
+        lastFour: bankAccount.lastFour,
+      },
+
       amount,
       senderBankName,
       transactionReference,
@@ -369,6 +428,87 @@ const createDepositRequest = async (req, res) => {
 };
 
 // ======================================================
+// CUSTOMER: UPLOAD DEPOSIT RECEIPT
+// POST /api/wallet/deposits/:id/receipt
+// ======================================================
+
+const uploadDepositReceipt = async (req, res) => {
+  let uploadedReceipt = null;
+
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid deposit ID.",
+      });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({
+        message: "Please select a receipt file to upload.",
+      });
+    }
+
+    const deposit = await WalletDeposit.findOne({
+      _id: req.params.id,
+      customerId: req.user._id,
+    }).select("+receiptStorageKey");
+
+    if (!deposit) {
+      return res.status(404).json({
+        message: "Deposit request not found.",
+      });
+    }
+
+    if (deposit.status !== "pending") {
+      return res.status(409).json({
+        message: "A receipt can only be uploaded for a pending deposit.",
+      });
+    }
+
+    uploadedReceipt = await storeWalletReceipt(
+      deposit._id,
+      req.file
+    );
+
+    const previousStorageKey = deposit.receiptStorageKey;
+
+    deposit.receiptStorageKey = uploadedReceipt.storageKey;
+    deposit.receiptMimeType = uploadedReceipt.mimeType;
+    deposit.receiptSizeBytes = uploadedReceipt.sizeBytes;
+    deposit.receiptUploadedAt = uploadedReceipt.uploadedAt;
+
+    await deposit.save();
+
+    if (previousStorageKey) {
+      await deleteWalletReceipt(previousStorageKey);
+    }
+
+    return res.status(200).json({
+      message: "Deposit receipt uploaded successfully.",
+      receipt: {
+        mimeType: deposit.receiptMimeType,
+        sizeBytes: deposit.receiptSizeBytes,
+        uploadedAt: deposit.receiptUploadedAt,
+      },
+    });
+  } catch (error) {
+    if (uploadedReceipt?.storageKey) {
+      try {
+        await deleteWalletReceipt(uploadedReceipt.storageKey);
+      } catch (cleanupError) {
+        console.error("Receipt cleanup failed:", cleanupError);
+      }
+    }
+
+    console.error("Upload deposit receipt:", error);
+
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Unable to upload deposit receipt.",
+    });
+  }
+};
+
+// ======================================================
 // CUSTOMER DEPOSIT HISTORY
 // GET /api/wallet/deposits
 // ======================================================
@@ -381,7 +521,7 @@ const getCustomerDeposits = async (req, res) => {
       .sort({ createdAt: -1 })
       .limit(100)
       .select(
-        "amount senderBankName transactionReference receiptReference status adminNote createdAt reviewedAt"
+        "amount senderBankName transactionReference receiptReference receiptMimeType receiptSizeBytes receiptUploadedAt status adminNote createdAt reviewedAt"
       )
       .lean();
 
@@ -462,10 +602,19 @@ const approveDeposit = async (req, res) => {
         throw new Error("Customer wallet not found.");
       }
 
-      const balanceBefore = roundMoney(wallet.balance);
-      const balanceAfter = roundMoney(
-        balanceBefore + deposit.amount
+      const balanceBeforePoisha = parseMoneyToPoisha(
+        wallet.balance
       );
+
+      const depositAmountPoisha = parseMoneyToPoisha(
+        deposit.amount
+      );
+
+      const balanceAfterPoisha =
+        balanceBeforePoisha + depositAmountPoisha;
+
+      const balanceBefore = poishaToMoney(balanceBeforePoisha);
+      const balanceAfter = poishaToMoney(balanceAfterPoisha);
 
       wallet.balance = balanceAfter;
       await wallet.save({ session });
@@ -611,6 +760,7 @@ module.exports = {
   addBankAccount,
   deleteBankAccount,
   createDepositRequest,
+  uploadDepositReceipt,
   getCustomerDeposits,
   getWalletTransactions,
   getAdminDeposits,

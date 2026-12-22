@@ -70,6 +70,19 @@ walletTransactionSchema.index({
   createdAt: -1,
 });
 
+// A deposit can create only one wallet credit transaction.
+walletTransactionSchema.index(
+  { referenceId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      type: "deposit",
+      referenceId: { $type: "objectId" },
+    },
+    name: "unique_wallet_deposit_credit",
+  }
+);
+
 module.exports =
   mongoose.models.WalletTransaction ||
   mongoose.model("WalletTransaction", walletTransactionSchema);

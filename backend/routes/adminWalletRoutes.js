@@ -16,6 +16,10 @@ const {
   requireAdminPermission,
 } = require("../middleware/adminPermissionMiddleware");
 
+const {
+  getDepositReceipt,
+} = require("../controllers/walletReceiptController");
+
 const router = express.Router();
 
 router.use(protect, adminOnly);
@@ -36,6 +40,12 @@ router.patch(
   "/deposits/:id/reject",
   requireAdminPermission("manage_wallet_deposits"),
   rejectDeposit
+);
+
+router.get(
+  "/deposits/:id/receipt",
+  requireAdminPermission("manage_wallet_deposits"),
+  getDepositReceipt
 );
 
 module.exports = router;
