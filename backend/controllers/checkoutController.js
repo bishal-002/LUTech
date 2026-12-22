@@ -5,10 +5,17 @@ const Order = require("../models/Order");
 const Product = require("../models/Product");
 const User = require("../models/User");
 const Cart = require("../models/Cart");
+const Wallet = require("../models/Wallet");
+const WalletTransaction = require("../models/WalletTransaction");
 
 const {
   getPlatformSettings,
 } = require("../services/platformSettingsService");
+
+const {
+  parseMoneyToPoisha,
+  poishaToMoney,
+} = require("../services/walletMoneyService");
 
 // ======================================================
 // MONEY HELPER
@@ -74,6 +81,7 @@ const getDispatchDeadline = (
       deadline,
       1
     );
+
     nextWorkingDay.setHours(23, 59, 59, 999);
     return nextWorkingDay;
   }
@@ -104,6 +112,22 @@ const createCustomerOrder = async (req, res) => {
   if (req.user.role !== "customer") {
     return res.status(403).json({
       message: "Only customer accounts can place orders.",
+    });
+  }
+
+  // ----------------------------------------------------
+  // VALIDATE PAYMENT METHOD
+  // ----------------------------------------------------
+
+  const paymentMethod = String(
+    req.body.paymentMethod || "COD"
+  )
+    .trim()
+    .toUpperCase();
+
+  if (!["COD", "WALLET"].includes(paymentMethod)) {
+    return res.status(400).json({
+      message: "Select a valid payment method.",
     });
   }
 
@@ -197,39 +221,41 @@ const createCustomerOrder = async (req, res) => {
         // CHECK CUSTOMER COD REFUSAL LIMIT
         // ----------------------------------------------
 
-        const customer = await User.findById(
-          req.user._id
-        )
-          .select("customerMetrics.refusedCodOrders")
-          .session(session);
+        if (paymentMethod === "COD") {
+          const customer = await User.findById(
+            req.user._id
+          )
+            .select("customerMetrics.refusedCodOrders")
+            .session(session);
 
-        if (!customer) {
-          throw new Error("Customer account not found.");
-        }
+          if (!customer) {
+            throw new Error("Customer account not found.");
+          }
 
-        const refusedCodOrders = Number(
-          customer.customerMetrics?.refusedCodOrders || 0
-        );
-
-        const maxRefusedCodAllowed = Number(
-          settings.maxRefusedCodAllowed
-        );
-
-        if (
-          !Number.isInteger(maxRefusedCodAllowed) ||
-          maxRefusedCodAllowed < 1
-        ) {
-          throw new Error(
-            "The platform COD refusal limit is not configured correctly."
+          const refusedCodOrders = Number(
+            customer.customerMetrics?.refusedCodOrders || 0
           );
-        }
 
-        if (
-          refusedCodOrders >= maxRefusedCodAllowed
-        ) {
-          throw new Error(
-            "Cash on Delivery is unavailable because your refused COD order limit has been reached."
+          const maxRefusedCodAllowed = Number(
+            settings.maxRefusedCodAllowed
           );
+
+          if (
+            !Number.isInteger(maxRefusedCodAllowed) ||
+            maxRefusedCodAllowed < 1
+          ) {
+            throw new Error(
+              "The platform COD refusal limit is not configured correctly."
+            );
+          }
+
+          if (
+            refusedCodOrders >= maxRefusedCodAllowed
+          ) {
+            throw new Error(
+              "Cash on Delivery is unavailable because your refused COD order limit has been reached."
+            );
+          }
         }
 
         // ----------------------------------------------
@@ -529,32 +555,62 @@ const createCustomerOrder = async (req, res) => {
         }
 
         // ----------------------------------------------
+        // VALIDATE WALLET BALANCE
+        // ----------------------------------------------
+
+        let customerWallet = null;
+
+        if (paymentMethod === "WALLET") {
+          customerWallet = await Wallet.findOne({
+            customerId: req.user._id,
+          }).session(session);
+
+          if (!customerWallet) {
+            throw new Error(
+              "Your wallet was not found. Add funds before choosing wallet payment."
+            );
+          }
+
+          const cartTotalPoisha =
+            parseMoneyToPoisha(cartTotalAmount);
+
+          const walletBalancePoisha =
+            parseMoneyToPoisha(customerWallet.balance);
+
+          if (walletBalancePoisha < cartTotalPoisha) {
+            throw new Error(
+              "Insufficient wallet balance. Please add funds or choose another payment method."
+            );
+          }
+        }
+
+        // ----------------------------------------------
         // ENFORCE COD MAXIMUM
         // ----------------------------------------------
 
-        const codMaxOrderAmount = Number(
-          settings.codMaxOrderAmount
-        );
-
-        if (
-          !Number.isSafeInteger(codMaxOrderAmount) ||
-          codMaxOrderAmount < 1
-        ) {
-          throw new Error(
-            "The platform COD maximum order amount is not configured correctly."
+        if (paymentMethod === "COD") {
+          const codMaxOrderAmount = Number(
+            settings.codMaxOrderAmount
           );
-        }
 
-        if (
-          cartTotalAmount > codMaxOrderAmount
-        ) {
-          throw new Error(
-            `Your cart total of BDT ${cartTotalAmount.toFixed(
-              2
-            )} exceeds the COD maximum of BDT ${codMaxOrderAmount.toFixed(
-              2
-            )}. Please reduce your cart total to continue with Cash on Delivery.`
-          );
+          if (
+            !Number.isSafeInteger(codMaxOrderAmount) ||
+            codMaxOrderAmount < 1
+          ) {
+            throw new Error(
+              "The platform COD maximum order amount is not configured correctly."
+            );
+          }
+
+          if (cartTotalAmount > codMaxOrderAmount) {
+            throw new Error(
+              `Your cart total of BDT ${cartTotalAmount.toFixed(
+                2
+              )} exceeds the COD maximum of BDT ${codMaxOrderAmount.toFixed(
+                2
+              )}. Please reduce your cart total to continue with Cash on Delivery.`
+            );
+          }
         }
 
         // ----------------------------------------------
@@ -573,8 +629,12 @@ const createCustomerOrder = async (req, res) => {
             shippingPhone,
             shippingAddress,
 
-            paymentMethod: "COD",
-            paymentStatus: "pending",
+            paymentMethod,
+            paymentStatus:
+              paymentMethod === "WALLET"
+                ? "paid"
+                : "pending",
+
             status: "pending",
 
             // Priority 2 financial snapshots.
@@ -593,6 +653,73 @@ const createCustomerOrder = async (req, res) => {
           orderDocuments,
           { session }
         );
+
+        // ----------------------------------------------
+        // DEBIT WALLET AND RECORD PURCHASE TRANSACTIONS
+        // ----------------------------------------------
+
+        if (paymentMethod === "WALLET") {
+          let runningBalancePoisha =
+            parseMoneyToPoisha(customerWallet.balance);
+
+          const totalOrderPoisha = createdOrders.reduce(
+            (total, order) =>
+              total + parseMoneyToPoisha(order.totalAmount),
+            0
+          );
+
+          if (
+            totalOrderPoisha !==
+            parseMoneyToPoisha(cartTotalAmount)
+          ) {
+            throw new Error(
+              "Order total mismatch. Wallet payment was cancelled."
+            );
+          }
+
+          if (runningBalancePoisha < totalOrderPoisha) {
+            throw new Error(
+              "Insufficient wallet balance. Please try again."
+            );
+          }
+
+          const walletTransactions = [];
+
+          for (const order of createdOrders) {
+            const orderAmountPoisha =
+              parseMoneyToPoisha(order.totalAmount);
+
+            const balanceBeforePoisha =
+              runningBalancePoisha;
+
+            runningBalancePoisha -= orderAmountPoisha;
+
+            walletTransactions.push({
+              walletId: customerWallet._id,
+              customerId: req.user._id,
+              type: "purchase",
+              direction: "debit",
+              amount: poishaToMoney(orderAmountPoisha),
+              balanceBefore:
+                poishaToMoney(balanceBeforePoisha),
+              balanceAfter:
+                poishaToMoney(runningBalancePoisha),
+              referenceId: order._id,
+              description: `Wallet payment for order ${order._id}`,
+              performedBy: req.user._id,
+            });
+          }
+
+          customerWallet.balance =
+            poishaToMoney(runningBalancePoisha);
+
+          await customerWallet.save({ session });
+
+          await WalletTransaction.create(
+            walletTransactions,
+            { session }
+          );
+        }
 
         // ----------------------------------------------
         // CLEAR CART AFTER SUCCESSFUL ORDER CREATION
@@ -624,7 +751,7 @@ const createCustomerOrder = async (req, res) => {
       return res.status(201).json({
         message:
           "Your order has been placed successfully.",
-        paymentMethod: "COD",
+        paymentMethod,
         count: responseOrders.length,
         orders: responseOrders,
       });

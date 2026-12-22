@@ -637,14 +637,33 @@ const approveDeposit = async (req, res) => {
         { session }
       );
 
-      deposit.status = "approved";
-      deposit.adminNote = String(
-        req.body.adminNote || ""
-      ).trim();
-      deposit.reviewedBy = req.user._id;
-      deposit.reviewedAt = new Date();
+      const updatedDeposit = await WalletDeposit.findOneAndUpdate(
+        {
+          _id: deposit._id,
+          status: "pending",
+        },
+        {
+          $set: {
+            status: "approved",
+            adminNote: String(req.body.adminNote || "").trim(),
+            reviewedBy: req.user._id,
+            reviewedAt: new Date(),
+          },
+        },
+        {
+          new: true,
+          runValidators: true,
+          session,
+        }
+      );
 
-      await deposit.save({ session });
+      if (!updatedDeposit) {
+        throw new Error(
+          "Deposit not found or it has already been reviewed."
+        );
+      }
+
+      approvedDeposit = updatedDeposit;
 
       approvedDeposit = deposit;
     });

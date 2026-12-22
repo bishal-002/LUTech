@@ -379,7 +379,7 @@ const orderSchema = new mongoose.Schema(
 
     paymentMethod: {
       type: String,
-      enum: ["COD"],
+      enum: ["COD", "WALLET"],
       default: "COD",
       required: true,
     },
