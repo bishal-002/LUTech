@@ -1,8 +1,5 @@
 require("dotenv").config();
 
-const dns = require("dns");
-dns.setServers(["8.8.8.8", "8.8.4.4"]);
-
 const mongoose = require("mongoose");
 const connectDB = require("../config/db");
 
@@ -42,15 +39,10 @@ const created = {
   productIds: [],
   cartIds: [],
   orderIds: [],
-  ids: {},
 };
 
 const track = (bucket, id) => {
   if (id) created[bucket].push(id);
-};
-
-const rememberOrderId = (key, id) => {
-  created.ids[key] = id;
 };
 
 // Dedicated test database guard. The target database name must be explicitly
@@ -83,25 +75,6 @@ const assertDedicatedTestDatabase = () => {
       `Database "${dbName}" does not look like a dedicated test database. Refusing to run.`
     );
   }
-};
-
-const mockReq = (overrides) => ({
-  user: { _id: null, role: "customer" },
-  body: {},
-  ...overrides,
-});
-
-const mockRes = () => {
-  const res = {};
-  res.status = (code) => {
-    res.statusCode = code;
-    return res;
-  };
-  res.json = (body) => {
-    res.body = body;
-    return res;
-  };
-  return res;
 };
 
 let testsRun = 0;
@@ -322,7 +295,6 @@ const run = async () => {
         balance: 500,
       });
       track("walletIds", wallet._id);
-      rememberOrderId("test1WalletId", wallet._id);
 
       // Verify: debit exact amount (150.00 BDT).
       const session = await mongoose.startSession();
@@ -429,7 +401,6 @@ const run = async () => {
         balance: 100,
       });
       track("walletIds", wallet._id);
-      rememberOrderId("test2WalletId", wallet._id);
 
       const CART_TOTAL_POISHA = 8000; // 80.00 BDT
       const CART_TOTAL_MONEY = poishaToMoney(CART_TOTAL_POISHA);
