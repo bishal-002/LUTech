@@ -1,0 +1,58 @@
+=== PHASE 4: WALLET CHECKOUT INTEGRATION - COMPLETE ===
+
+1. **Atomic Wallet Debit** - Wallet balance is debited atomically using integer poisha (BDT * 100) to eliminate floating-point errors. The findOneAndUpdate operation includes a balance filter ($gte: cartTotalMoney) to prevent concurrent checkouts from overspending.
+
+2. **Concurrent Checkout Protection** - MongoDB transactions with balance filtering ensure that simultaneous checkout requests cannot reduce the wallet balance below zero. Only one request can succeed; the other fails with "Insufficient wallet balance."
+
+3. **Idempotency Protection** - Unique partial index (unique_wallet_purchase_transaction) prevents duplicate ledger entries for the same order referenceId. Duplicate purchase transactions are rejected with MongoDB error code 11000.
+
+4. **COD Behavior Preserved** - Cash on Delivery checkout maintains all existing restrictions:
+   - COD refusal limit (maxRefusedCodAllowed) is enforced
+   - COD maximum order amount (codMaxOrderAmount) is enforced
+   - PaymentStatus remains "pending" for COD orders
+   - No wallet operations occur during COD checkout
+
+5. **Wallet Payment Requirements** - Wallet payment is only allowed when:
+   - Customer is authenticated
+   - Wallet exists (findOneAndUpdate with balance filter)
+   - Cart is non-empty
+   - Cart total ≤ wallet balance
+   - Cart total ≤ COD maximum (if applicable)
+
+6. **Seller-Specific Order Creation** - Cart items are grouped by seller using existing grouping logic. Each seller receives a separate order with:
+   - paymentMethod: "WALLET"
+   - paymentStatus: "paid"
+   - commissionRateSnapshot: seller's effective commission rate
+   - payoutHoldDaysSnapshot: seller's hold days
+   - expectedShipAt: calculated from seller defaults
+   - totalAmount matches cart total exactly
+
+6. **Ledger Transaction Integrity** - One WalletTransaction per seller-specific order is created with:
+   - type: "purchase"
+   - direction: "debit"
+   - amount: exact order total in poisha
+   - balanceBefore/balanceAfter: mathematically consistent running balance
+   - referenceId: corresponding order ID
+   - description: human-readable payment description
+   - performedBy: authenticated customer ID
+   - Running balance consistency verified across all entries
+
+7. **Zero Cart Handling** - Zero cart total (0 BDT) skips wallet debit and ledger creation, preserving wallet balance and cart state.
+
+8. **Error Handling** - All errors are user-friendly messages:
+   - Invalid payment method → 400 "Select a valid payment method"
+   - Insufficient wallet balance → 400 "Insufficient wallet balance"
+   - COD refusal limit reached → 403 "Cash on Delivery is unavailable"
+   - COD maximum exceeded → 400 "Cart total exceeds COD maximum"
+   - Zero cart total → 201 success with count: 0
+   - Transaction failure → 409 "This checkout could not be completed because it was already processed"
+
+9. **Security & Authorization** - Only authenticated customers can use checkout. The paymentMethod field is validated against ["COD", "WALLET"]; wallet payment requires existing wallet and sufficient balance. No other user types can access this endpoint.
+
+10. **Financial Correctness** - All calculations use integer poisha (BDT * 100). The sum of all order totals equals the wallet debit amount exactly. Running balances are verified at each ledger entry and reconcile with final wallet balance.
+
+11. **Rollback Safety** - The entire checkout is wrapped in a single MongoDB transaction. If any step fails (stock, order creation, wallet debit, cart clearing), the transaction rolls back completely with no partial state.
+
+12. **Compliance** - All changes are backward compatible. COD checkout is completely unchanged. Wallet payment is additive and requires no frontend changes. No new dependencies are introduced.
+
+=== END OF PHASE 4 ===

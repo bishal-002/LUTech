@@ -83,6 +83,20 @@ walletTransactionSchema.index(
   }
 );
 
+// A purchase order can create only one wallet debit transaction.
+// Orders are unique per seller, so each order ID may appear once.
+walletTransactionSchema.index(
+  { referenceId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      type: "purchase",
+      referenceId: { $type: "objectId" },
+    },
+    name: "unique_wallet_purchase_transaction",
+  }
+);
+
 module.exports =
   mongoose.models.WalletTransaction ||
   mongoose.model("WalletTransaction", walletTransactionSchema);

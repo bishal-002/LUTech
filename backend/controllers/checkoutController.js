@@ -555,10 +555,38 @@ const createCustomerOrder = async (req, res) => {
         }
 
         // ----------------------------------------------
-        // VALIDATE WALLET BALANCE
+        // TRANSACTION MONEY TOTALS (POISHA)
+        // ----------------------------------------------
+
+        // Convert the complete cart total to integer poisha
+        // so wallet calculations never use floating point.
+        let cartTotalPoisha = 0;
+
+        try {
+          cartTotalPoisha =
+            parseMoneyToPoisha(cartTotalAmount);
+        } catch {
+          throw new Error(
+            "The cart contains an invalid monetary amount. Please review your cart and retry."
+          );
+        }
+
+        if (
+          !Number.isSafeInteger(cartTotalPoisha) ||
+          cartTotalPoisha < 0
+        ) {
+          throw new Error(
+            "The cart total is not a valid monetary amount."
+          );
+        }
+
+        // ----------------------------------------------
+        // VALIDATE WALLET AND DEBIT ATOMICALLY
         // ----------------------------------------------
 
         let customerWallet = null;
+        let walletBalanceBeforePoisha = null;
+        let walletBalanceAfterPoisha = null;
 
         if (paymentMethod === "WALLET") {
           customerWallet = await Wallet.findOne({
@@ -571,16 +599,76 @@ const createCustomerOrder = async (req, res) => {
             );
           }
 
-          const cartTotalPoisha =
-            parseMoneyToPoisha(cartTotalAmount);
+          // Read the current balance as integer poisha. A malformed
+          // stored balance must never be debited.
+          let walletBalancePoisha;
 
-          const walletBalancePoisha =
-            parseMoneyToPoisha(customerWallet.balance);
-
-          if (walletBalancePoisha < cartTotalPoisha) {
+          try {
+            walletBalancePoisha =
+              parseMoneyToPoisha(customerWallet.balance);
+          } catch {
             throw new Error(
-              "Insufficient wallet balance. Please add funds or choose another payment method."
+              "Your wallet balance could not be validated. Please contact support."
             );
+          }
+
+          walletBalanceBeforePoisha = walletBalancePoisha;
+
+          // A zero-value cart needs no wallet debit or ledger entry.
+          // The wallet must still exist, which was checked above.
+          if (cartTotalPoisha >= 1) {
+            // Atomic conditional debit inside the transaction.
+            // The balance filter prevents concurrent checkouts from
+            // reducing the balance below zero. MongoDB only applies the
+            // $inc when the stored balance is at or above the cart total.
+            // Wallet.balance is stored in BDT, so the already-validated
+            // poisha total is converted back to money exactly once.
+            const cartTotalMoney = poishaToMoney(
+              cartTotalPoisha
+            );
+
+            const updatedWallet = await Wallet.findOneAndUpdate(
+              {
+                _id: customerWallet._id,
+                customerId: req.user._id,
+                balance: { $gte: cartTotalMoney },
+              },
+              {
+                $inc: {
+                  balance: -cartTotalMoney,
+                },
+              },
+              { returnDocument: "after", session }
+            );
+
+            if (!updatedWallet) {
+              throw new Error(
+                "Insufficient wallet balance. Please add funds or choose another payment method."
+              );
+            }
+
+            try {
+              walletBalanceAfterPoisha = parseMoneyToPoisha(
+                updatedWallet.balance
+              );
+            } catch {
+              throw new Error(
+                "Wallet balance update could not be verified. Please retry."
+              );
+            }
+
+            if (
+              !Number.isSafeInteger(walletBalanceAfterPoisha) ||
+              walletBalanceAfterPoisha < 0 ||
+              walletBalancePoisha - walletBalanceAfterPoisha !==
+                cartTotalPoisha
+            ) {
+              throw new Error(
+                "Wallet balance update could not be verified. Please retry."
+              );
+            }
+          } else {
+            walletBalanceAfterPoisha = walletBalancePoisha;
           }
         }
 
@@ -602,7 +690,7 @@ const createCustomerOrder = async (req, res) => {
             );
           }
 
-          if (cartTotalAmount > codMaxOrderAmount) {
+          if (cartTotalPoisha > codMaxOrderAmount * 100) {
             throw new Error(
               `Your cart total of BDT ${cartTotalAmount.toFixed(
                 2
@@ -649,39 +737,49 @@ const createCustomerOrder = async (req, res) => {
           });
         }
 
+        // `ordered: true` is required for create() with a session
+        // and multiple seller-specific documents.
         createdOrders = await Order.create(
           orderDocuments,
-          { session }
+          { session, ordered: true }
         );
 
         // ----------------------------------------------
-        // DEBIT WALLET AND RECORD PURCHASE TRANSACTIONS
+        // RECORD WALLET PURCHASE LEDGER TRANSACTIONS
         // ----------------------------------------------
 
         if (paymentMethod === "WALLET") {
-          let runningBalancePoisha =
-            parseMoneyToPoisha(customerWallet.balance);
-
+          // The wallet balance was already debited atomically
+          // above by the complete cart total. Verify the sum of
+          // all seller-specific orders matches that debit exactly.
           const totalOrderPoisha = createdOrders.reduce(
             (total, order) =>
               total + parseMoneyToPoisha(order.totalAmount),
             0
           );
 
-          if (
-            totalOrderPoisha !==
-            parseMoneyToPoisha(cartTotalAmount)
-          ) {
+          if (totalOrderPoisha !== cartTotalPoisha) {
             throw new Error(
               "Order total mismatch. Wallet payment was cancelled."
             );
           }
 
-          if (runningBalancePoisha < totalOrderPoisha) {
+          if (
+            walletBalanceBeforePoisha === null ||
+            walletBalanceAfterPoisha === null ||
+            walletBalanceAfterPoisha !==
+              walletBalanceBeforePoisha - totalOrderPoisha
+          ) {
             throw new Error(
-              "Insufficient wallet balance. Please try again."
+              "Wallet balance could not be reconciled with the order total. Wallet payment was cancelled."
             );
           }
+
+          // Build mathematically consistent running balances.
+          // The first order starts from the pre-debit balance and
+          // the last order ends at the post-debit balance.
+          let runningBalancePoisha =
+            walletBalanceBeforePoisha;
 
           const walletTransactions = [];
 
@@ -689,10 +787,30 @@ const createCustomerOrder = async (req, res) => {
             const orderAmountPoisha =
               parseMoneyToPoisha(order.totalAmount);
 
+            if (
+              !Number.isSafeInteger(orderAmountPoisha) ||
+              orderAmountPoisha < 0
+            ) {
+              throw new Error(
+                "An order contains an invalid monetary amount. Wallet payment was cancelled."
+              );
+            }
+
+            // A zero-value order needs no ledger debit entry.
+            if (orderAmountPoisha === 0) {
+              continue;
+            }
+
             const balanceBeforePoisha =
               runningBalancePoisha;
 
             runningBalancePoisha -= orderAmountPoisha;
+
+            if (runningBalancePoisha < 0) {
+              throw new Error(
+                "Wallet balance would become negative. Wallet payment was cancelled."
+              );
+            }
 
             walletTransactions.push({
               walletId: customerWallet._id,
@@ -710,10 +828,11 @@ const createCustomerOrder = async (req, res) => {
             });
           }
 
-          customerWallet.balance =
-            poishaToMoney(runningBalancePoisha);
-
-          await customerWallet.save({ session });
+          if (runningBalancePoisha !== walletBalanceAfterPoisha) {
+            throw new Error(
+              "Wallet ledger balances do not match the wallet balance. Wallet payment was cancelled."
+            );
+          }
 
           await WalletTransaction.create(
             walletTransactions,
@@ -764,10 +883,31 @@ const createCustomerOrder = async (req, res) => {
       error
     );
 
-    return res.status(400).json({
-      message:
-        error.message ||
-        "Unable to place your order.",
+    // Unique index violations (duplicate ledger entries) and other
+    // internal MongoDB errors must not leak raw details to clients.
+    if (
+      error.code === 11000 ||
+      (error.codeName && error.codeName !== "OK")
+    ) {
+      return res.status(409).json({
+        message:
+          "This checkout could not be completed because it was already processed. Please check your orders.",
+      });
+    }
+
+    // Transaction labelled errors are safe, user-facing messages.
+    const message =
+      typeof error.message === "string" &&
+      error.message.length > 0
+        ? error.message
+        : "Unable to place your order.";
+
+    const isBlocked =
+      message.includes("refused COD") ||
+      message.includes("Cash on Delivery is unavailable");
+
+    return res.status(isBlocked ? 403 : 400).json({
+      message,
     });
   }
 };
