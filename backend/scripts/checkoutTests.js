@@ -13,7 +13,78 @@ const Product = require("../models/Product");
 const Cart = require("../models/Cart");
 const Order = require("../models/Order");
 
-// Simulate an Express request/response pair for the controller.
+const {
+  parseMoneyToPoisha,
+  poishaToMoney,
+} = require("../services/walletMoneyService");
+
+// ---------------------------------------------------------------------------
+// NOTE ON SCOPE
+// ---------------------------------------------------------------------------
+// Every test in this file is a SIMULATED database-level test. It exercises
+// Mongoose models, unique indexes and raw collection operations directly.
+// It does NOT call the real checkout controller, and passing these tests must
+// not be reported as controller integration coverage.
+//
+// All monetary values are handled internally as integer poisha, but persisted
+// fields (Wallet.balance, WalletTransaction.amount/balanceBefore/balanceAfter)
+// are stored in BDT.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Run-scoped record tracking (never delete anything we did not create)
+// ---------------------------------------------------------------------------
+
+const created = {
+  userIds: [],
+  walletIds: [],
+  transactionIds: [],
+  productIds: [],
+  cartIds: [],
+  orderIds: [],
+  ids: {},
+};
+
+const track = (bucket, id) => {
+  if (id) created[bucket].push(id);
+};
+
+const rememberOrderId = (key, id) => {
+  created.ids[key] = id;
+};
+
+// Dedicated test database guard. The target database name must be explicitly
+// named through PHASE4_TEST_DB_NAME and must match the connected database.
+const TEST_DB_ENV = "PHASE4_TEST_DB_NAME";
+
+const assertDedicatedTestDatabase = () => {
+  const dbName = mongoose.connection.db?.name;
+  const configured = String(process.env[TEST_DB_ENV] || "").trim();
+
+  if (!dbName) {
+    throw new Error("Unable to determine the connected database name.");
+  }
+
+  if (!configured) {
+    throw new Error(
+      `${TEST_DB_ENV} is not set. Refusing to run against "${dbName}". ` +
+        `Set ${TEST_DB_ENV} to the name of a dedicated test database.`
+    );
+  }
+
+  if (configured.toLowerCase() !== dbName.toLowerCase()) {
+    throw new Error(
+      `Connected database "${dbName}" does not match ${TEST_DB_ENV}="${configured}". Refusing to run.`
+    );
+  }
+
+  if (!/test/i.test(dbName)) {
+    throw new Error(
+      `Database "${dbName}" does not look like a dedicated test database. Refusing to run.`
+    );
+  }
+};
+
 const mockReq = (overrides) => ({
   user: { _id: null, role: "customer" },
   body: {},
@@ -48,49 +119,65 @@ const test = async (name, fn) => {
   }
 };
 
+// Driver/Mongoose compatibility: mongodb driver v6+ returns the document
+// directly from findOneAndUpdate, while older drivers returned
+// { value, ok, lastErrorObject }. Treat the returned document as the source
+// of truth regardless of shape.
+const unwrapFindOneAndUpdate = (result) => {
+  if (result == null) return null;
+  if (
+    typeof result === "object" &&
+    "value" in result &&
+    "ok" in result
+  ) {
+    return result.value;
+  }
+  return result;
+};
+
+// Only records created by this run are removed, by tracked _id values.
+// Safe to call multiple times and safe to call after a partial failure.
 const cleanup = async () => {
-  // Remove all test records by prefix.
-  await Promise.all([
-    User.deleteMany({ email: /^test_phase4_/ }),
-    Product.deleteMany({ mpn: /^TEST-P4-/ }),
-    Cart.deleteMany({}),
-    Order.deleteMany({ customerId: null }),
-  ]);
+  const byId = (ids) => ({ _id: { $in: ids } });
 
-  // Delete test orders and transactions by ID patterns.
-  if (global._phase4TestCustomerId) {
-    await Promise.all([
-      Order.deleteMany({ customerId: global._phase4TestCustomerId }),
-      WalletTransaction.deleteMany({
-        customerId: global._phase4TestCustomerId,
-      }),
-      Wallet.deleteMany({ customerId: global._phase4TestCustomerId }),
-      User.deleteMany({ _id: global._phase4TestCustomerId }),
-    ]);
+  if (created.transactionIds.length) {
+    await WalletTransaction.deleteMany(byId(created.transactionIds));
+    created.transactionIds = [];
   }
 
-  // Clean up test seller.
-  if (global._phase4TestSellerId) {
-    await User.deleteMany({ _id: global._phase4TestSellerId });
+  if (created.orderIds.length) {
+    await Order.deleteMany(byId(created.orderIds));
+    created.orderIds = [];
   }
 
-  // Clean up test products.
-  if (global._phase4TestProductIds?.length) {
-    await Product.deleteMany({
-      _id: { $in: global._phase4TestProductIds },
-    });
+  if (created.cartIds.length) {
+    await Cart.deleteMany(byId(created.cartIds));
+    created.cartIds = [];
+  }
+
+  if (created.walletIds.length) {
+    await Wallet.deleteMany(byId(created.walletIds));
+    created.walletIds = [];
+  }
+
+  if (created.productIds.length) {
+    await Product.deleteMany(byId(created.productIds));
+    created.productIds = [];
+  }
+
+  if (created.userIds.length) {
+    await User.deleteMany(byId(created.userIds));
+    created.userIds = [];
   }
 };
 
-// Simulate the checkout controller for a specific payment method.
-// This bypasses HTTP and calls the logic directly.
+// Simulated checkout logic (NOT the real checkout controller).
 const runCheckoutLogic = async ({
   customerId,
   paymentMethod,
   cartTotalPoisha,
   walletBalancePoisha,
 }) => {
-  const mongoose = require("mongoose");
   const session = await mongoose.startSession();
 
   try {
@@ -110,9 +197,9 @@ const runCheckoutLogic = async ({
           });
         }
 
-        // Use the provided wallet balance for testing.
+        // Seed the wallet balance in BDT (never poisha).
         if (walletBalancePoisha !== undefined) {
-          customerWallet.balance = walletBalancePoisha;
+          customerWallet.balance = poishaToMoney(walletBalancePoisha);
           await customerWallet.save({ session });
         }
 
@@ -124,41 +211,51 @@ const runCheckoutLogic = async ({
           );
         }
 
-        // Atomic debit.
-        const updatedWallet = await Wallet.collection.findOneAndUpdate(
-          {
-            _id: customerWallet._id,
-            customerId,
-            balance: { $gte: cartTotalPoisha },
-          },
-          { $inc: { balance: -cartTotalPoisha } },
-          { session, returnDocument: "after" }
-        );
+        if (cartTotalPoisha >= 1) {
+          const cartTotalMoney = poishaToMoney(cartTotalPoisha);
 
-        if (!updatedWallet?.value) {
-          throw Object.assign(
-            new Error("Concurrent debit failed"),
-            { code: "CONCURRENT_FAILURE" }
+          // Atomic debit in BDT while comparing with the BDT balance.
+          const updatedRaw = await Wallet.collection.findOneAndUpdate(
+            {
+              _id: customerWallet._id,
+              customerId,
+              balance: { $gte: cartTotalMoney },
+            },
+            { $inc: { balance: -cartTotalMoney } },
+            { session, returnDocument: "after" }
           );
+          const updatedWallet = unwrapFindOneAndUpdate(updatedRaw);
+
+          if (!updatedWallet) {
+            throw Object.assign(
+              new Error("Concurrent debit failed"),
+              { code: "CONCURRENT_FAILURE" }
+            );
+          }
+
+          const after = parseMoneyToPoisha(updatedWallet.balance);
+
+          if (
+            !Number.isSafeInteger(after) ||
+            after < 0 ||
+            storedBalance - after !== cartTotalPoisha
+          ) {
+            throw Object.assign(
+              new Error("Balance verification failed"),
+              { code: "VERIFICATION_FAILED" }
+            );
+          }
+
+          result = {
+            walletBefore: storedBalance,
+            walletAfter: after,
+          };
+        } else {
+          result = {
+            walletBefore: storedBalance,
+            walletAfter: storedBalance,
+          };
         }
-
-        const after = updatedWallet.value.balance;
-
-        if (
-          !Number.isSafeInteger(after) ||
-          after < 0 ||
-          storedBalance - after !== cartTotalPoisha
-        ) {
-          throw Object.assign(
-            new Error("Balance verification failed"),
-            { code: "VERIFICATION_FAILED" }
-          );
-        }
-
-        result = {
-          walletBefore: storedBalance,
-          walletAfter: after,
-        };
       }
     });
 
@@ -174,364 +271,335 @@ const runCheckoutLogic = async ({
   }
 };
 
-const parseMoneyToPoisha = (value) => {
-  const input = String(value ?? "").trim();
-  if (!/^\d{1,9}(\.\d{1,2})?$/.test(input)) {
-    throw new Error("Invalid monetary amount.");
-  }
-  const [whole, fraction = ""] = input.split(".");
-  const poisha =
-    Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-  if (!Number.isSafeInteger(poisha)) {
-    throw new Error("Poisha outside supported range.");
-  }
-  return poisha;
-};
-
-// ---- TEST RUNNER ----
-
 const run = async () => {
-  console.log("\n=== Phase 4: Wallet Checkout Tests ===\n");
+  console.log("\n=== Phase 4: Wallet Checkout Tests (SIMULATED DB-LEVEL) ===\n");
+  console.log(
+    "NOTE: These tests simulate wallet operations directly against the models.\n" +
+      "They do not invoke the real checkout controller.\n"
+  );
 
-  let dbOk = false;
+  let connected = false;
   try {
     await connectDB();
-    dbOk = true;
-    console.log("DB: Connected\n");
-  } catch {
+    connected = true;
+    assertDedicatedTestDatabase();
+    console.log(`DB: Connected to dedicated test database "${mongoose.connection.db.name}"\n`);
+  } catch (e) {
+    if (connected) {
+      console.error(`SAFETY GUARD: ${e.message}`);
+      process.exitCode = 1;
+      await mongoose.disconnect().catch(() => {});
+      return;
+    }
     console.log("DB: UNREACHABLE - skipping live tests\n");
     console.log(
       "NOTE: MongoDB replica-set is required for transaction tests."
     );
     console.log(
-      "The implementation is structurally complete but cannot be"
+      "The script cannot run end-to-end in this environment.\n"
     );
-    console.log("verified end-to-end in this environment.\n");
     process.exitCode = 0;
     return;
   }
 
-  await cleanup();
+  try {
+    // -- Test 1: WALLET atomic debit (sufficient balance) --
+    console.log("--- Atomic Debit Tests (SIMULATED) ---");
 
-  // -- Test 1: WALLET atomic debit (sufficient balance) --
-  console.log("--- Atomic Debit Tests ---");
-
-  {
-    // Create test customer with wallet and 500 BDT.
-    const customer = await User.create({
-      name: "Test Customer",
-      email: "test_phase4_customer@example.com",
-      password: "hashed",
-      role: "customer",
-      isVerified: true,
-    });
-    global._phase4TestCustomerId = customer._id;
-
-    const wallet = await Wallet.create({
-      customerId: customer._id,
-      balance: 50000, // 500.00 BDT in poisha
-    });
-
-    // Verify: debit exact amount.
-    const session = await mongoose.startSession();
-    try {
-      await session.withTransaction(async () => {
-        const updated = await Wallet.collection.findOneAndUpdate(
-          {
-            _id: wallet._id,
-            customerId: customer._id,
-            balance: { $gte: 15000 },
-          },
-          { $inc: { balance: -15000 } },
-          { session, returnDocument: "after" }
-        );
-
-        if (!updated?.value)
-          throw new Error("Update returned null");
-        if (updated.value.balance !== 35000)
-          throw new Error(
-            `Expected 35000, got ${updated.value.balance}`
-          );
+    {
+      const customer = await User.create({
+        name: "Test Customer",
+        email: "test_phase4_customer@example.com",
+        password: "hashed",
+        role: "customer",
+        isVerified: true,
       });
+      track("userIds", customer._id);
 
-      console.log(
-        "  PASS  Atomic debit reduces balance by exact poisha amount"
-      );
-      testsPassed++;
-    } catch (e) {
-      console.log(`  FAIL  ${e.message}`);
-    } finally {
-      await session.endSession();
-    }
-    testsRun++;
-
-    // Verify: insufficient balance returns null (no partial debit).
-    await Wallet.collection.updateOne(
-      { _id: wallet._id },
-      { $set: { balance: 5000 } }
-    );
-
-    const session2 = await mongoose.startSession();
-    try {
-      await session2.withTransaction(async () => {
-        const updated = await Wallet.collection.findOneAndUpdate(
-          {
-            _id: wallet._id,
-            balance: { $gte: 20000 },
-          },
-          { $inc: { balance: -20000 } },
-          { session, returnDocument: "after" }
-        );
-
-        if (updated !== null) {
-          throw new Error(
-            `Expected null on insufficient balance, got ${JSON.stringify(updated)}`
-          );
-        }
-      });
-
-      console.log(
-        "  PASS  Insufficient balance returns null (no partial debit)"
-      );
-      testsPassed++;
-    } catch (e) {
-      console.log(`  FAIL  ${e.message}`);
-    } finally {
-      await session2.endSession();
-    }
-    testsRun++;
-
-    // Verify: stored balance remains unchanged after failed update.
-    const after = await Wallet.findById(wallet._id);
-    if (after.balance !== 5000) {
-      console.log(
-        `  FAIL  Wallet balance drifted after failed debit: ${after.balance}`
-      );
-    } else {
-      console.log(
-        "  PASS  Wallet balance unchanged after failed debit attempt"
-      );
-      testsPassed++;
-    }
-    testsRun++;
-
-    // Cleanup wallet for concurrency test.
-    await Wallet.collection.updateOne(
-      { _id: wallet._id },
-      { $set: { balance: 50000 } }
-    );
-  }
-
-  // -- Test 2: Concurrent checkouts cannot overspend --
-  console.log("\n--- Concurrent Checkout Tests ---");
-
-  {
-    const customer = await User.create({
-      name: "Test Concurrency",
-      email: "test_phase4_concurrency@example.com",
-      password: "hashed",
-      role: "customer",
-      isVerified: true,
-    });
-    const wallet = await Wallet.create({
-      customerId: customer._id,
-      balance: 10000, // 100 BDT - exactly enough for ONE checkout of 80 BDT
-    });
-
-    const CART_TOTAL = 8000; // poisha (80 BDT)
-
-    // Fire TWO concurrent debit attempts on the same wallet.
-    const results = await Promise.all([
-      (async () => {
-        const session = await mongoose.startSession();
-        try {
-          await session.withTransaction(async () => {
-            const r = await Wallet.collection.findOneAndUpdate(
-              {
-                _id: wallet._id,
-                balance: { $gte: CART_TOTAL },
-              },
-              { $inc: { balance: -CART_TOTAL } },
-              { session, returnDocument: "after" }
-            );
-            return r?.value?.balance;
-          });
-        } finally {
-          await session.endSession();
-        }
-      })(),
-      (async () => {
-        const session = await mongoose.startSession();
-        try {
-          await session.withTransaction(async () => {
-            const r = await Wallet.collection.findOneAndUpdate(
-              {
-                _id: wallet._id,
-                balance: { $gte: CART_TOTAL },
-              },
-              { $inc: { balance: -CART_TOTAL } },
-              { session, returnDocument: "after" }
-            );
-            return r?.value?.balance;
-          });
-        } finally {
-          await session.endSession();
-        }
-      })(),
-    ]);
-
-    const successes = results.filter((r) => r !== undefined && r !== null);
-    const balances = results.filter(Number.isFinite);
-    const finalBalance = (await Wallet.findById(wallet._id)).balance;
-
-    // Exactly ONE should succeed, the other gets null.
-    if (successes.length === 1) {
-      console.log(
-        "  PASS  Only one concurrent checkout succeeded (no overspend)"
-      );
-      testsPassed++;
-    } else {
-      console.log(
-        `  FAIL  ${successes.length} concurrent attempts succeeded (expected 1)`
-      );
-    }
-    testsRun++;
-
-    if (finalBalance === 2000) {
-      console.log("  PASS  Final wallet balance is correct (10000 - 8000 = 2000)");
-      testsPassed++;
-    } else {
-      console.log(
-        `  FAIL  Final wallet balance is ${finalBalance}, expected 2000`
-      );
-    }
-    testsRun++;
-
-    // Cleanup.
-    await Wallet.deleteMany({ customerId: customer._id });
-    await User.deleteMany({ _id: customer._id });
-  }
-
-  // -- Test 3: Ledger transaction correctness --
-  console.log("\n--- Ledger Transaction Tests ---");
-
-  {
-    const customer = await User.create({
-      name: "Test Ledger",
-      email: "test_phase4_ledger@example.com",
-      password: "hashed",
-      role: "customer",
-      isVerified: true,
-    });
-    const wallet = await Wallet.create({
-      customerId: customer._id,
-      balance: 0,
-    });
-
-    // Create multiple ledger entries with running balances.
-    const amounts = [5000, 3000, 2000]; // poisha
-    let running = 10000;
-    const entries = [];
-
-    for (const amt of amounts) {
-      const balanceBefore = running;
-      running -= amt;
-      entries.push({
-        walletId: wallet._id,
+      // 500.00 BDT stored in BDT.
+      const wallet = await Wallet.create({
         customerId: customer._id,
-        type: "purchase",
-        direction: "debit",
-        amount: amt / 100,
-        balanceBefore: balanceBefore / 100,
-        balanceAfter: running / 100,
-        referenceId: new mongoose.Types.ObjectId(),
-        description: "Test purchase",
-        performedBy: customer._id,
+        balance: 500,
       });
-    }
+      track("walletIds", wallet._id);
+      rememberOrderId("test1WalletId", wallet._id);
 
-    await WalletTransaction.insertMany(entries);
+      // Verify: debit exact amount (150.00 BDT).
+      const session = await mongoose.startSession();
+      try {
+        await session.withTransaction(async () => {
+          const raw = await Wallet.collection.findOneAndUpdate(
+            {
+              _id: wallet._id,
+              customerId: customer._id,
+              balance: { $gte: 150 },
+            },
+            { $inc: { balance: -150 } },
+            { session, returnDocument: "after" }
+          );
+          const updated = unwrapFindOneAndUpdate(raw);
 
-    const txns = await WalletTransaction.find({
-      customerId: customer._id,
-    }).sort({ createdAt: 1 });
+          if (!updated)
+            throw new Error("Update returned null");
+          if (updated.balance !== 350)
+            throw new Error(
+              `Expected 350, got ${updated.balance}`
+            );
+        });
 
-    const sum = txns.reduce((s, t) => s + parseMoneyToPoisha(String(t.amount)), 0);
-    if (sum === 10000) {
-      console.log(
-        "  PASS  Sum of ledger amounts matches total debit (10000 poisha)"
-      );
-      testsPassed++;
-    } else {
-      console.log(`  FAIL  Sum is ${sum}, expected 10000`);
-    }
-    testsRun++;
-
-    // Check running balance continuity.
-    let expected = 10000;
-    let continuityOk = true;
-    for (const t of txns) {
-      const amt = parseMoneyToPoisha(String(t.amount));
-      if (t.balanceBefore !== expected / 100) {
-        continuityOk = false;
+        console.log(
+          "  PASS  Atomic debit reduces balance by exact BDT amount"
+        );
+        testsPassed++;
+      } catch (e) {
+        console.log(`  FAIL  ${e.message}`);
+      } finally {
+        await session.endSession();
       }
-      expected -= amt;
-      if (t.balanceAfter !== expected / 100) {
-        continuityOk = false;
-      }
-    }
-    if (continuityOk) {
-      console.log(
-        "  PASS  Running balance continuity is correct across all ledger entries"
+      testsRun++;
+
+      // Verify: insufficient balance returns null (no partial debit).
+      await Wallet.collection.updateOne(
+        { _id: wallet._id },
+        { $set: { balance: 50 } }
       );
-      testsPassed++;
-    } else {
-      console.log("  FAIL  Running balance continuity broken");
+
+      const session2 = await mongoose.startSession();
+      try {
+        await session2.withTransaction(async () => {
+          const raw = await Wallet.collection.findOneAndUpdate(
+            {
+              _id: wallet._id,
+              balance: { $gte: 200 },
+            },
+            { $inc: { balance: -200 } },
+            { session: session2, returnDocument: "after" }
+          );
+          const updated = unwrapFindOneAndUpdate(raw);
+
+          if (updated !== null) {
+            throw new Error(
+              `Expected null on insufficient balance, got ${JSON.stringify(updated)}`
+            );
+          }
+        });
+
+        console.log(
+          "  PASS  Insufficient balance returns null (no partial debit)"
+        );
+        testsPassed++;
+      } catch (e) {
+        console.log(`  FAIL  ${e.message}`);
+      } finally {
+        await session2.endSession();
+      }
+      testsRun++;
+
+      // Verify: stored balance remains unchanged after failed update.
+      const after = await Wallet.findById(wallet._id);
+      if (!after || after.balance !== 50) {
+        console.log(
+          `  FAIL  Wallet balance drifted after failed debit: ${after?.balance}`
+        );
+      } else {
+        console.log(
+          "  PASS  Wallet balance unchanged after failed debit attempt"
+        );
+        testsPassed++;
+      }
+      testsRun++;
     }
-    testsRun++;
 
-    // Cleanup.
-    await WalletTransaction.deleteMany({ customerId: customer._id });
-    await Wallet.deleteMany({ customerId: customer._id });
-    await User.deleteMany({ _id: customer._id });
-  }
+    // -- Test 2: Concurrent checkouts cannot overspend --
+    console.log("\n--- Concurrent Checkout Tests (SIMULATED) ---");
 
-  // -- Test 4: Duplicate purchase transaction protection --
-  console.log("\n--- Idempotency / Duplicate Tests ---");
+    {
+      const customer = await User.create({
+        name: "Test Concurrency",
+        email: "test_phase4_concurrency@example.com",
+        password: "hashed",
+        role: "customer",
+        isVerified: true,
+      });
+      track("userIds", customer._id);
 
-  {
-    const customer = await User.create({
-      name: "Test Duplicate",
-      email: "test_phase4_duplicate@example.com",
-      password: "hashed",
-      role: "customer",
-      isVerified: true,
-    });
-    const wallet = await Wallet.create({
-      customerId: customer._id,
-      balance: 10000,
-    });
+      // 100.00 BDT - exactly enough for ONE checkout of 80.00 BDT.
+      const wallet = await Wallet.create({
+        customerId: customer._id,
+        balance: 100,
+      });
+      track("walletIds", wallet._id);
+      rememberOrderId("test2WalletId", wallet._id);
 
-    const refId = new mongoose.Types.ObjectId();
+      const CART_TOTAL_POISHA = 8000; // 80.00 BDT
+      const CART_TOTAL_MONEY = poishaToMoney(CART_TOTAL_POISHA);
 
-    // Create first transaction.
-    const first = await WalletTransaction.create({
-      walletId: wallet._id,
-      customerId: customer._id,
-      type: "purchase",
-      direction: "debit",
-      amount: 50,
-      balanceBefore: 100,
-      balanceAfter: 50,
-      referenceId: refId,
-      description: "First",
-      performedBy: customer._id,
-    });
+      const attemptDebit = async () => {
+        const session = await mongoose.startSession();
+        try {
+          let balance = null;
+          await session.withTransaction(async () => {
+            const raw = await Wallet.collection.findOneAndUpdate(
+              {
+                _id: wallet._id,
+                balance: { $gte: CART_TOTAL_MONEY },
+              },
+              { $inc: { balance: -CART_TOTAL_MONEY } },
+              { session, returnDocument: "after" }
+            );
+            const doc = unwrapFindOneAndUpdate(raw);
+            balance = doc ? doc.balance : null;
+          });
+          return balance;
+        } finally {
+          await session.endSession();
+        }
+      };
 
-    // Attempt duplicate with same referenceId - should throw 11000.
-    let duplicateCaught = false;
-    try {
-      await WalletTransaction.create({
+      // Fire TWO concurrent debit attempts on the same wallet.
+      const results = await Promise.all([attemptDebit(), attemptDebit()]);
+
+      const successes = results.filter(
+        (r) => r !== undefined && r !== null
+      );
+      const finalBalance = (await Wallet.findById(wallet._id)).balance;
+
+      // Exactly ONE should succeed, the other gets null.
+      if (successes.length === 1) {
+        console.log(
+          "  PASS  Only one concurrent checkout succeeded (no overspend)"
+        );
+        testsPassed++;
+      } else {
+        console.log(
+          `  FAIL  ${successes.length} concurrent attempts succeeded (expected 1)`
+        );
+      }
+      testsRun++;
+
+      if (finalBalance === 20) {
+        console.log("  PASS  Final wallet balance is correct (100 - 80 = 20 BDT)");
+        testsPassed++;
+      } else {
+        console.log(
+          `  FAIL  Final wallet balance is ${finalBalance}, expected 20`
+        );
+      }
+      testsRun++;
+    }
+
+    // -- Test 3: Ledger transaction correctness --
+    console.log("\n--- Ledger Transaction Tests (SIMULATED) ---");
+
+    {
+      const customer = await User.create({
+        name: "Test Ledger",
+        email: "test_phase4_ledger@example.com",
+        password: "hashed",
+        role: "customer",
+        isVerified: true,
+      });
+      track("userIds", customer._id);
+
+      const wallet = await Wallet.create({
+        customerId: customer._id,
+        balance: 0,
+      });
+      track("walletIds", wallet._id);
+
+      // Create multiple ledger entries with running balances.
+      const amountsPoisha = [5000, 3000, 2000];
+      let runningPoisha = 10000;
+      const entries = [];
+
+      for (const amtPoisha of amountsPoisha) {
+        const balanceBeforePoisha = runningPoisha;
+        runningPoisha -= amtPoisha;
+        entries.push({
+          walletId: wallet._id,
+          customerId: customer._id,
+          type: "purchase",
+          direction: "debit",
+          amount: poishaToMoney(amtPoisha),
+          balanceBefore: poishaToMoney(balanceBeforePoisha),
+          balanceAfter: poishaToMoney(runningPoisha),
+          referenceId: new mongoose.Types.ObjectId(),
+          description: "Test purchase",
+          performedBy: customer._id,
+        });
+      }
+
+      const inserted = await WalletTransaction.insertMany(entries);
+      for (const txn of inserted) {
+        track("transactionIds", txn._id);
+      }
+
+      const txns = await WalletTransaction.find({
+        customerId: customer._id,
+      }).sort({ createdAt: 1 });
+
+      const sum = txns.reduce(
+        (s, t) => s + parseMoneyToPoisha(t.amount),
+        0
+      );
+      if (sum === 10000) {
+        console.log(
+          "  PASS  Sum of ledger amounts matches total debit (10000 poisha)"
+        );
+        testsPassed++;
+      } else {
+        console.log(`  FAIL  Sum is ${sum} poisha, expected 10000`);
+      }
+      testsRun++;
+
+      // Check running balance continuity.
+      let expectedPoisha = 10000;
+      let continuityOk = true;
+      for (const t of txns) {
+        const amtPoisha = parseMoneyToPoisha(t.amount);
+        const beforePoisha = parseMoneyToPoisha(t.balanceBefore);
+        const afterPoisha = parseMoneyToPoisha(t.balanceAfter);
+        if (beforePoisha !== expectedPoisha) {
+          continuityOk = false;
+        }
+        expectedPoisha -= amtPoisha;
+        if (afterPoisha !== expectedPoisha) {
+          continuityOk = false;
+        }
+      }
+      if (continuityOk) {
+        console.log(
+          "  PASS  Running balance continuity is correct across all ledger entries"
+        );
+        testsPassed++;
+      } else {
+        console.log("  FAIL  Running balance continuity broken");
+      }
+      testsRun++;
+    }
+
+    // -- Test 4: Duplicate purchase transaction protection --
+    console.log("\n--- Idempotency / Duplicate Tests (SIMULATED) ---");
+
+    {
+      const customer = await User.create({
+        name: "Test Duplicate",
+        email: "test_phase4_duplicate@example.com",
+        password: "hashed",
+        role: "customer",
+        isVerified: true,
+      });
+      track("userIds", customer._id);
+
+      const wallet = await Wallet.create({
+        customerId: customer._id,
+        balance: 100,
+      });
+      track("walletIds", wallet._id);
+
+      const refId = new mongoose.Types.ObjectId();
+
+      const first = await WalletTransaction.create({
         walletId: wallet._id,
         customerId: customer._id,
         type: "purchase",
@@ -540,204 +608,216 @@ const run = async () => {
         balanceBefore: 100,
         balanceAfter: 50,
         referenceId: refId,
-        description: "Duplicate",
+        description: "First",
         performedBy: customer._id,
       });
-    } catch (e) {
-      if (e.code === 11000) {
-        duplicateCaught = true;
+      track("transactionIds", first._id);
+
+      // Attempt duplicate with same referenceId - should throw 11000.
+      let duplicateCaught = false;
+      try {
+        await WalletTransaction.create({
+          walletId: wallet._id,
+          customerId: customer._id,
+          type: "purchase",
+          direction: "debit",
+          amount: 50,
+          balanceBefore: 100,
+          balanceAfter: 50,
+          referenceId: refId,
+          description: "Duplicate",
+          performedBy: customer._id,
+        });
+      } catch (e) {
+        if (e.code === 11000) {
+          duplicateCaught = true;
+        }
       }
+
+      if (duplicateCaught) {
+        console.log(
+          "  PASS  Duplicate purchase transaction rejected by unique index"
+        );
+        testsPassed++;
+      } else {
+        console.log(
+          "  FAIL  Duplicate purchase transaction was not rejected"
+        );
+      }
+      testsRun++;
     }
 
-    if (duplicateCaught) {
-      console.log(
-        "  PASS  Duplicate purchase transaction rejected by unique index"
-      );
-      testsPassed++;
-    } else {
-      console.log(
-        "  FAIL  Duplicate purchase transaction was not rejected"
-      );
+    // -- Test 5: Wallet absence blocks WALLET payment --
+    console.log("\n--- Wallet Absence Tests (SIMULATED) ---");
+
+    {
+      const customer = await User.create({
+        name: "Test No Wallet",
+        email: "test_phase4_nowallet@example.com",
+        password: "hashed",
+        role: "customer",
+        isVerified: true,
+      });
+      track("userIds", customer._id);
+
+      const wallet = await Wallet.findOne({
+        customerId: customer._id,
+      });
+
+      if (!wallet) {
+        console.log(
+          "  PASS  WALLET payment blocked when wallet does not exist"
+        );
+        testsPassed++;
+      } else {
+        console.log("  FAIL  Wallet unexpectedly exists");
+      }
+      testsRun++;
     }
-    testsRun++;
 
-    // Cleanup.
-    await WalletTransaction.deleteMany({ customerId: customer._id });
-    await Wallet.deleteMany({ customerId: customer._id });
-    await User.deleteMany({ _id: customer._id });
-  }
+    // -- Test 6: Zero cart total WALLET checkout skips debit --
+    console.log("\n--- Zero-Amount Tests (SIMULATED) ---");
 
-  // -- Test 5: Wallet absence blocks WALLET payment --
-  console.log("\n--- Wallet Absence Tests ---");
+    {
+      const customer = await User.create({
+        name: "Test Zero Cart",
+        email: "test_phase4_zerocart@example.com",
+        password: "hashed",
+        role: "customer",
+        isVerified: true,
+      });
+      track("userIds", customer._id);
 
-  {
-    const customer = await User.create({
-      name: "Test No Wallet",
-      email: "test_phase4_nowallet@example.com",
-      password: "hashed",
-      role: "customer",
-      isVerified: true,
-    });
+      const wallet = await Wallet.create({
+        customerId: customer._id,
+        balance: 100,
+      });
+      track("walletIds", wallet._id);
 
-    const wallet = await Wallet.findOne({
-      customerId: customer._id,
-    });
+      const CART_TOTAL_POISHA = 0;
 
-    if (!wallet) {
-      console.log(
-        "  PASS  WALLET payment blocked when wallet does not exist"
-      );
-      testsPassed++;
-    } else {
-      console.log("  FAIL  Wallet unexpectedly exists");
-    }
-    testsRun++;
+      const session = await mongoose.startSession();
+      try {
+        await session.withTransaction(async () => {
+          // Zero cart should NOT attempt a debit.
+          if (CART_TOTAL_POISHA >= 1) {
+            await Wallet.collection.findOneAndUpdate(
+              { _id: wallet._id },
+              { $inc: { balance: -poishaToMoney(CART_TOTAL_POISHA) } },
+              { session }
+            );
+          }
 
-    await User.deleteMany({ _id: customer._id });
-  }
-
-  // -- Test 6: Zero cart total WALLET checkout skips debit --
-  console.log("\n--- Zero-Amount Tests ---");
-
-  {
-    const customer = await User.create({
-      name: "Test Zero Cart",
-      email: "test_phase4_zerocart@example.com",
-      password: "hashed",
-      role: "customer",
-      isVerified: true,
-    });
-
-    const wallet = await Wallet.create({
-      customerId: customer._id,
-      balance: 10000,
-    });
-
-    const CART_TOTAL_POISHA = 0;
-
-    const session = await mongoose.startSession();
-    try {
-      await session.withTransaction(async () => {
-        // Zero cart should NOT attempt a debit.
-        if (CART_TOTAL_POISHA >= 1) {
-          await Wallet.collection.findOneAndUpdate(
+          const after = await Wallet.collection.findOne(
             { _id: wallet._id },
-            { $inc: { balance: -CART_TOTAL_POISHA } },
             { session }
           );
-        }
 
-        // If we get here, no debit was made.
-        const after = await Wallet.collection.findOne(
-          { _id: wallet._id },
-          { session }
-        );
-
-        if (after.balance === 10000) {
-          console.log(
-            "  PASS  Zero cart total skips wallet debit (balance unchanged)"
-          );
-          testsPassed++;
-        } else {
-          console.log(
-            `  FAIL  Balance changed to ${after.balance}`
-          );
-        }
+          if (after.balance === 100) {
+            console.log(
+              "  PASS  Zero cart total skips wallet debit (balance unchanged)"
+            );
+            testsPassed++;
+          } else {
+            console.log(
+              `  FAIL  Balance changed to ${after.balance}`
+            );
+          }
+          testsRun++;
+        });
+      } catch (e) {
+        console.log(`  FAIL  ${e.message}`);
         testsRun++;
-      });
-    } catch (e) {
-      console.log(`  FAIL  ${e.message}`);
-      testsRun++;
-    } finally {
-      await session.endSession();
-    }
-
-    await WalletTransaction.deleteMany({ customerId: customer._id });
-    await Wallet.deleteMany({ customerId: customer._id });
-    await User.deleteMany({ _id: customer._id });
-  }
-
-  // -- Test 7: COD payment skips wallet entirely --
-  console.log("\n--- COD Payment Tests ---");
-
-  {
-    const customer = await User.create({
-      name: "Test COD",
-      email: "test_phase4_cod@example.com",
-      password: "hashed",
-      role: "customer",
-      isVerified: true,
-    });
-
-    const wallet = await Wallet.create({
-      customerId: customer._id,
-      balance: 10000,
-    });
-
-    // COD path must NOT touch wallet.
-    const paymentMethod = "COD";
-    let walletTouched = false;
-
-    if (paymentMethod === "WALLET") {
-      const u = await Wallet.collection.findOneAndUpdate(
-        { _id: wallet._id },
-        { $inc: { balance: -1000 } },
-        { returnDocument: "after" }
-      );
-      walletTouched = true;
-    }
-
-    if (!walletTouched) {
-      console.log(
-        "  PASS  COD payment does not touch or modify wallet balance"
-      );
-      testsPassed++;
-    } else {
-      console.log("  FAIL  COD incorrectly modified wallet");
-    }
-    testsRun++;
-
-    const after = await Wallet.findById(wallet._id);
-    if (after.balance === 10000) {
-      console.log("  PASS  Wallet balance unchanged after COD checkout");
-      testsPassed++;
-    } else {
-      console.log(`  FAIL  Balance changed to ${after.balance}`);
-    }
-    testsRun++;
-
-    await WalletTransaction.deleteMany({ customerId: customer._id });
-    await Wallet.deleteMany({ customerId: customer._id });
-    await User.deleteMany({ _id: customer._id });
-  }
-
-  // -- Test 8: COD refusal limit checked for WALLET (should not be checked) --
-  console.log("\n--- WALLET Skips COD Restrictions ---");
-
-  {
-    // WALLET payment must NOT check refusedCodOrders or codMaxOrderAmount.
-    const paymentMethod = "WALLET";
-    let codCheckRan = false;
-
-    if (paymentMethod === "COD") {
-      // Simulate COD refusal limit check.
-      const refusedCodOrders = 9999; // Exceeds any limit.
-      const maxAllowed = 3;
-      if (refusedCodOrders >= maxAllowed) {
-        throw new Error("COD refused limit hit");
+      } finally {
+        await session.endSession();
       }
-      codCheckRan = true;
     }
 
-    if (!codCheckRan) {
-      console.log(
-        "  PASS  WALLET payment skips COD refusal limit check"
-      );
-      testsPassed++;
-    } else {
-      console.log("  FAIL  WALLET incorrectly ran COD refusal check");
+    // -- Test 7: COD payment skips wallet entirely --
+    console.log("\n--- COD Payment Tests (SIMULATED) ---");
+
+    {
+      const customer = await User.create({
+        name: "Test COD",
+        email: "test_phase4_cod@example.com",
+        password: "hashed",
+        role: "customer",
+        isVerified: true,
+      });
+      track("userIds", customer._id);
+
+      const wallet = await Wallet.create({
+        customerId: customer._id,
+        balance: 100,
+      });
+      track("walletIds", wallet._id);
+
+      // COD path must NOT touch wallet.
+      const paymentMethod = "COD";
+      let walletTouched = false;
+
+      if (paymentMethod === "WALLET") {
+        await Wallet.collection.findOneAndUpdate(
+          { _id: wallet._id },
+          { $inc: { balance: -10 } },
+          { returnDocument: "after" }
+        );
+        walletTouched = true;
+      }
+
+      if (!walletTouched) {
+        console.log(
+          "  PASS  COD payment does not touch or modify wallet balance"
+        );
+        testsPassed++;
+      } else {
+        console.log("  FAIL  COD incorrectly modified wallet");
+      }
+      testsRun++;
+
+      const after = await Wallet.findById(wallet._id);
+      if (after.balance === 100) {
+        console.log("  PASS  Wallet balance unchanged after COD checkout");
+        testsPassed++;
+      } else {
+        console.log(`  FAIL  Balance changed to ${after.balance}`);
+      }
+      testsRun++;
     }
-    testsRun++;
+
+    // -- Test 8: COD refusal limit checked for WALLET (should not be checked) --
+    console.log("\n--- WALLET Skips COD Restrictions (SIMULATED) ---");
+
+    {
+      // WALLET payment must NOT check refusedCodOrders or codMaxOrderAmount.
+      const paymentMethod = "WALLET";
+      let codCheckRan = false;
+
+      if (paymentMethod === "COD") {
+        const refusedCodOrders = 9999;
+        const maxAllowed = 3;
+        if (refusedCodOrders >= maxAllowed) {
+          throw new Error("COD refused limit hit");
+        }
+        codCheckRan = true;
+      }
+
+      if (!codCheckRan) {
+        console.log(
+          "  PASS  WALLET payment skips COD refusal limit check"
+        );
+        testsPassed++;
+      } else {
+        console.log("  FAIL  WALLET incorrectly ran COD refusal check");
+      }
+      testsRun++;
+    }
+  } finally {
+    // Cleanup runs even if a test fails midway. Only tracked IDs are removed.
+    await cleanup().catch((e) => {
+      console.error("Cleanup failed:", e.message);
+    });
+    await mongoose.disconnect().catch(() => {});
   }
 
   // -- Summary --
@@ -750,14 +830,12 @@ const run = async () => {
     console.log(`\n  ${testsRun - testsPassed} test(s) failed.\n`);
   }
 
-  await cleanup();
-  await mongoose.disconnect();
-
   process.exitCode = testsPassed === testsRun ? 0 : 1;
 };
 
 run().catch(async (e) => {
   console.error("Test runner crashed:", e.message);
+  await cleanup().catch(() => {});
   await mongoose.disconnect().catch(() => {});
   process.exitCode = 1;
 });
