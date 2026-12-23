@@ -6,9 +6,6 @@ const connectDB = require("../config/db");
 const User = require("../models/User");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
-const Product = require("../models/Product");
-const Cart = require("../models/Cart");
-const Order = require("../models/Order");
 
 const {
   parseMoneyToPoisha,
@@ -36,9 +33,6 @@ const created = {
   userIds: [],
   walletIds: [],
   transactionIds: [],
-  productIds: [],
-  cartIds: [],
-  orderIds: [],
 };
 
 const track = (bucket, id) => {
@@ -80,18 +74,6 @@ const assertDedicatedTestDatabase = () => {
 let testsRun = 0;
 let testsPassed = 0;
 
-const test = async (name, fn) => {
-  testsRun++;
-  try {
-    await fn();
-    console.log(`  PASS  ${name}`);
-    testsPassed++;
-  } catch (err) {
-    console.log(`  FAIL  ${name}`);
-    console.log(`         ${err.message}`);
-  }
-};
-
 // Driver/Mongoose compatibility: mongodb driver v6+ returns the document
 // directly from findOneAndUpdate, while older drivers returned
 // { value, ok, lastErrorObject }. Treat the returned document as the source
@@ -118,129 +100,14 @@ const cleanup = async () => {
     created.transactionIds = [];
   }
 
-  if (created.orderIds.length) {
-    await Order.deleteMany(byId(created.orderIds));
-    created.orderIds = [];
-  }
-
-  if (created.cartIds.length) {
-    await Cart.deleteMany(byId(created.cartIds));
-    created.cartIds = [];
-  }
-
   if (created.walletIds.length) {
     await Wallet.deleteMany(byId(created.walletIds));
     created.walletIds = [];
   }
 
-  if (created.productIds.length) {
-    await Product.deleteMany(byId(created.productIds));
-    created.productIds = [];
-  }
-
   if (created.userIds.length) {
     await User.deleteMany(byId(created.userIds));
     created.userIds = [];
-  }
-};
-
-// Simulated checkout logic (NOT the real checkout controller).
-const runCheckoutLogic = async ({
-  customerId,
-  paymentMethod,
-  cartTotalPoisha,
-  walletBalancePoisha,
-}) => {
-  const session = await mongoose.startSession();
-
-  try {
-    let result = null;
-
-    await session.withTransaction(async () => {
-      let customerWallet = null;
-
-      if (paymentMethod === "WALLET") {
-        customerWallet = await Wallet.findOne({
-          customerId,
-        }).session(session);
-
-        if (!customerWallet) {
-          throw Object.assign(new Error("Wallet not found"), {
-            code: "WALLET_NOT_FOUND",
-          });
-        }
-
-        // Seed the wallet balance in BDT (never poisha).
-        if (walletBalancePoisha !== undefined) {
-          customerWallet.balance = poishaToMoney(walletBalancePoisha);
-          await customerWallet.save({ session });
-        }
-
-        const storedBalance = parseMoneyToPoisha(customerWallet.balance);
-        if (storedBalance < cartTotalPoisha) {
-          throw Object.assign(
-            new Error("Insufficient wallet balance"),
-            { code: "INSUFFICIENT_BALANCE" }
-          );
-        }
-
-        if (cartTotalPoisha >= 1) {
-          const cartTotalMoney = poishaToMoney(cartTotalPoisha);
-
-          // Atomic debit in BDT while comparing with the BDT balance.
-          const updatedRaw = await Wallet.collection.findOneAndUpdate(
-            {
-              _id: customerWallet._id,
-              customerId,
-              balance: { $gte: cartTotalMoney },
-            },
-            { $inc: { balance: -cartTotalMoney } },
-            { session, returnDocument: "after" }
-          );
-          const updatedWallet = unwrapFindOneAndUpdate(updatedRaw);
-
-          if (!updatedWallet) {
-            throw Object.assign(
-              new Error("Concurrent debit failed"),
-              { code: "CONCURRENT_FAILURE" }
-            );
-          }
-
-          const after = parseMoneyToPoisha(updatedWallet.balance);
-
-          if (
-            !Number.isSafeInteger(after) ||
-            after < 0 ||
-            storedBalance - after !== cartTotalPoisha
-          ) {
-            throw Object.assign(
-              new Error("Balance verification failed"),
-              { code: "VERIFICATION_FAILED" }
-            );
-          }
-
-          result = {
-            walletBefore: storedBalance,
-            walletAfter: after,
-          };
-        } else {
-          result = {
-            walletBefore: storedBalance,
-            walletAfter: storedBalance,
-          };
-        }
-      }
-    });
-
-    return { ok: true, result };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err.message,
-      errorCode: err.code || "UNKNOWN",
-    };
-  } finally {
-    await session.endSession();
   }
 };
 
