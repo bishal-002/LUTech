@@ -1,0 +1,712 @@
+﻿diff --git a/backend/models/Payout.js b/backend/models/Payout.js
+index 2b6396c..490f014 100644
+--- a/backend/models/Payout.js
++++ b/backend/models/Payout.js
+@@ -1,165 +1,153 @@
+-const mongoose = require("mongoose");
+-
+-const payoutSchema = new mongoose.Schema(
+-  {
+-    orderId: {
+-      type: mongoose.Schema.Types.ObjectId,
+-      ref: "Order",
+-      required: true,
+-      unique: true,
+-      index: true,
+-    },
+-
+-    sellerId: {
+-      type: mongoose.Schema.Types.ObjectId,
+-      ref: "User",
+-      required: true,
+-      index: true,
+-    },
+-
+-    customerId: {
+-      type: mongoose.Schema.Types.ObjectId,
+-      ref: "User",
+-      required: true,
+-    },
+-
+-    currency: {
+-      type: String,
+-      enum: ["BDT"],
+-      default: "BDT",
+-      required: true,
+-    },
+-
+-    // Merchandise amount after applicable discounts,
+-    // excluding shipping fees.
+-    grossAmount: {
+-      type: Number,
+-      required: true,
+-      min: 0,
+-    },
+-
+-    commissionRate: {
+-      type: Number,
+-      required: true,
+-      min: 0,
+-      max: 100,
+-    },
+-
+-    commissionAmount: {
+-      type: Number,
+-      required: true,
+-      min: 0,
+-    },
+-
+-    netAmount: {
+-      type: Number,
+-      required: true,
+-      min: 0,
+-    },
+-
+-    // Snapshot from the order at checkout.
+-    holdDays: {
+-      type: Number,
+-      required: true,
+-      min: 0,
+-      max: 365,
+-    },
+-
+-    eligibleAt: {
+-      type: Date,
+-      required: true,
+-      index: true,
+-    },
+-
+-    status: {
+-      type: String,
+-      enum: [
+-        "on_hold",
+-        "available",
+-        "paid",
+-        "cancelled",
+-      ],
+-      default: "on_hold",
+-      required: true,
+-      index: true,
+-    },
+-
+-    // Populated only when an administrator confirms
+-    // the manual bank/MFS transfer.
+-    paymentMethod: {
+-      type: String,
+-      enum: ["bank_transfer", "mfs", ""],
+-      default: "",
+-    },
+ 
+-    // Store only the last four characters, never the
+-    // complete bank or MFS account number.
+-    destinationLast4: {
+-      type: String,
+-      trim: true,
+-      default: "",
+-      maxlength: 4,
+-    },
+-
+-    transactionReference: {
+-      type: String,
+-      trim: true,
+-      default: undefined,
+-      maxlength: 120,
+-    },
+-
+-    processedBy: {
+-      type: mongoose.Schema.Types.ObjectId,
+-      ref: "User",
+-      default: null,
+-    },
+-
+-    paidAt: {
+-      type: Date,
+-      default: null,
+-    },
+-
+-    processingNote: {
+-      type: String,
+-      trim: true,
+-      default: "",
+-      maxlength: 500,
+-    },
+-  },
+-  {
+-    timestamps: true,
+-    minimize: false,
+-  }
+-);
+-
+-// ---------------------------------------------
+-// Indexes
+-// ---------------------------------------------
+-
+-payoutSchema.index({
+-  sellerId: 1,
+-  createdAt: -1,
+-});
++const mongoose = require("mongoose");
+ 
+-payoutSchema.index({
+-  sellerId: 1,
+-  status: 1,
+-  eligibleAt: 1,
++const payoutSchema = new mongoose.Schema({
++  orderId: {
++    type: mongoose.Schema.Types.ObjectId,
++    ref: "Order",
++    required: true,
++    unique: true,
++    index: true,
++  },
++  sellerId: {
++    type: mongoose.Schema.Types.ObjectId,
++    ref: "User",
++    required: true,
++    index: true,
++  },
++  customerId: {
++    type: mongoose.Schema.Types.ObjectId,
++    ref: "User",
++    required: true,
++  },
++  currency: {
++    type: String,
++    enum: ["BDT"],
++    default: "BDT",
++    required: true,
++  },
++  grossAmount: {
++    type: Number,
++    required: true,
++    min: 0,
++  },
++  commissionRate: {
++    type: Number,
++    required: true,
++    min: 0,
++    max: 100,
++  },
++  commissionAmount: {
++    type: Number,
++    required: true,
++    min: 0,
++  },
++  sellerEarningsAmount: {
++    type: Number,
++    min: 0,
++    default: 0,
++  },
++  recoveryDeduction: {
++    type: Number,
++    min: 0,
++    default: 0,
++  },
++  refundDeduction: {
++    type: Number,
++    min: 0,
++    default: 0,
++  },
++  refundedGrossAmount: {
++    type: Number,
++    min: 0,
++    default: 0,
++  },
++  netAmount: {
++    type: Number,
++    required: true,
++    min: 0,
++  },
++  holdDays: {
++    type: Number,
++    required: true,
++    min: 0,
++    max: 365,
++  },
++  eligibleAt: {
++    type: Date,
++    required: true,
++    index: true,
++  },
++  status: {
++    type: String,
++    enum: ["on_hold", "available", "paid", "cancelled"],
++    default: "on_hold",
++    required: true,
++    index: true,
++  },
++  disputeHold: {
++    type: Boolean,
++    default: false,
++    index: true,
++  },
++  paymentMethod: {
++    type: String,
++    enum: ["bank_transfer", "mfs", ""],
++    default: "",
++  },
++  destinationLast4: {
++    type: String,
++    trim: true,
++    default: "",
++    maxlength: 4,
++  },
++  transactionReference: {
++    type: String,
++    trim: true,
++    default: undefined,
++    maxlength: 120,
++  },
++  processedBy: {
++    type: mongoose.Schema.Types.ObjectId,
++    ref: "User",
++    default: null,
++  },
++  paidAt: {
++    type: Date,
++    default: null,
++  },
++  processingNote: {
++    type: String,
++    trim: true,
++    default: "",
++    maxlength: 500,
++  },
++}, {
++  timestamps: true,
++  minimize: false,
+ });
+ 
+-payoutSchema.index({
+-  status: 1,
+-  eligibleAt: 1,
++payoutSchema.pre("validate", function () {
++  if (
++    this.disputeHold &&
++    ["available", "paid"].includes(this.status)
++  ) {
++    const error = new Error(
++      "A payout with an active dispute hold cannot be released or marked as paid."
++    );
++    error.statusCode = 409;
++    throw error;
++  }
+ });
+ 
++payoutSchema.index({ sellerId: 1, createdAt: -1 });
++payoutSchema.index({ sellerId: 1, status: 1, eligibleAt: 1 });
++payoutSchema.index({ status: 1, eligibleAt: 1 });
+ payoutSchema.index(
+   { transactionReference: 1 },
+-  {
+-    unique: true,
+-    sparse: true,
+-  }
++  { unique: true, sparse: true }
+ );
+ 
+ module.exports =
+   mongoose.models.Payout ||
+-  mongoose.model("Payout", payoutSchema);
+\ No newline at end of file
++  mongoose.model("Payout", payoutSchema);
+diff --git a/backend/models/SellerRecovery.js b/backend/models/SellerRecovery.js
+new file mode 100644
+index 0000000..0b6b08e
+--- /dev/null
++++ b/backend/models/SellerRecovery.js
+@@ -0,0 +1,68 @@
++
++const mongoose = require("mongoose");
++
++const sellerRecoverySchema = new mongoose.Schema({
++  refundId: {
++    type: mongoose.Schema.Types.ObjectId,
++    ref: "Refund",
++    required: true,
++    unique: true,
++    index: true,
++  },
++  sellerId: {
++    type: mongoose.Schema.Types.ObjectId,
++    ref: "User",
++    required: true,
++    index: true,
++  },
++  orderId: {
++    type: mongoose.Schema.Types.ObjectId,
++    ref: "Order",
++    required: true,
++    index: true,
++  },
++  originalAmount: {
++    type: Number,
++    required: true,
++    min: 0,
++  },
++  remainingAmount: {
++    type: Number,
++    required: true,
++    min: 0,
++  },
++  recoveredAmount: {
++    type: Number,
++    min: 0,
++    default: 0,
++  },
++  status: {
++    type: String,
++    enum: ["pending", "partially_recovered", "recovered"],
++    default: "pending",
++    required: true,
++    index: true,
++  },
++  lastPayoutId: {
++    type: mongoose.Schema.Types.ObjectId,
++    ref: "Payout",
++    default: null,
++  },
++  recoveredAt: {
++    type: Date,
++    default: null,
++  },
++}, {
++  timestamps: true,
++  minimize: false,
++});
++
++sellerRecoverySchema.index({
++  sellerId: 1,
++  status: 1,
++  createdAt: 1,
++});
++
++module.exports =
++  mongoose.models.SellerRecovery ||
++  mongoose.model("SellerRecovery", sellerRecoverySchema);
+diff --git a/backend/services/payoutService.js b/backend/services/payoutService.js
+index a45e665..6b5420d 100644
+--- a/backend/services/payoutService.js
++++ b/backend/services/payoutService.js
+@@ -1,4 +1,5 @@
+ const Payout = require("../models/Payout");
++const SellerRecovery = require("../models/SellerRecovery");
+ const User = require("../models/User");
+ 
+ const {
+@@ -9,23 +10,17 @@ const {
+   writeAuditLog,
+ } = require("./auditLogService");
+ 
+-// ======================================================
+-// MONEY HELPER
+-// ======================================================
+-
+ const roundMoney = (value) =>
+   Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+ 
+-// ======================================================
+-// REFRESH MATURED PAYOUTS
+-// ======================================================
+-
++// Matured payouts are released only when they are not held by an active dispute.
+ const refreshMaturedPayouts = async () => {
+   const now = new Date();
+ 
+   const result = await Payout.updateMany(
+     {
+       status: "on_hold",
++      disputeHold: { $ne: true },
+       eligibleAt: { $lte: now },
+     },
+     {
+@@ -41,19 +36,12 @@ const refreshMaturedPayouts = async () => {
+   };
+ };
+ 
+-// ======================================================
+-// CREATE PAYOUT FROM A DELIVERED COD ORDER
+-// Must be called inside the order-delivery transaction.
+-// ======================================================
+-
+-const createPayoutForDeliveredOrder = async ({
+-  order,
+-  session,
+-}) => {
++// Create a payout from a delivered COD order and apply any outstanding
++// seller refund recoveries in FIFO order before the payable is released.
++// This function must run inside the order-delivery transaction.
++const createPayoutForDeliveredOrder = async ({ order, session }) => {
+   if (!order || !session) {
+-    throw new Error(
+-      "An order and MongoDB transaction session are required."
+-    );
++    throw new Error("An order and MongoDB transaction session are required.");
+   }
+ 
+   if (
+@@ -66,18 +54,11 @@ const createPayoutForDeliveredOrder = async ({
+     );
+   }
+ 
+-  // Idempotency check.
+   const existingPayout = await Payout.findOne({
+     orderId: order._id,
+   }).session(session);
+ 
+-  if (existingPayout) {
+-    return existingPayout;
+-  }
+-
+-  // ----------------------------------------------
+-  // LEGACY ORDER SNAPSHOT FALLBACK
+-  // ----------------------------------------------
++  if (existingPayout) return existingPayout;
+ 
+   const hasCommissionSnapshot =
+     order.commissionRateSnapshot !== null &&
+@@ -96,20 +77,12 @@ const createPayoutForDeliveredOrder = async ({
+       .session(session);
+ 
+     if (!seller) {
+-      throw new Error(
+-        "Seller account was not found while creating the payout."
+-      );
++      throw new Error("Seller account was not found while creating the payout.");
+     }
+ 
+-    const settings = await getPlatformSettings({
+-      session,
+-    });
+-
++    const settings = await getPlatformSettings({ session });
+     const sellerRate = Number(seller.commissionRate);
+-
+-    const defaultRate = Number(
+-      settings.defaultCommissionRate
+-    );
++    const defaultRate = Number(settings.defaultCommissionRate);
+ 
+     const effectiveRate =
+       Number.isFinite(sellerRate) && sellerRate > 0
+@@ -123,52 +96,24 @@ const createPayoutForDeliveredOrder = async ({
+       effectiveRate < 0 ||
+       effectiveRate > 100
+     ) {
+-      throw new Error(
+-        "A valid seller commission rate could not be determined."
+-      );
++      throw new Error("A valid seller commission rate could not be determined.");
+     }
+ 
+-    if (
+-      !Number.isInteger(holdDays) ||
+-      holdDays < 0 ||
+-      holdDays > 365
+-    ) {
+-      throw new Error(
+-        "The platform payout hold period is invalid."
+-      );
++    if (!Number.isInteger(holdDays) || holdDays < 0 || holdDays > 365) {
++      throw new Error("The platform payout hold period is invalid.");
+     }
+ 
+     order.commissionRateSnapshot = effectiveRate;
+     order.payoutHoldDaysSnapshot = holdDays;
+ 
+-    // The Order pre-validation hook calculates the
+-    // commission base, commission and seller net amount.
+     await order.save({ session });
+   }
+ 
+-  // ----------------------------------------------
+-  // VALIDATE FINANCIAL SNAPSHOTS
+-  // ----------------------------------------------
+-
+-  const commissionRate = Number(
+-    order.commissionRateSnapshot
+-  );
+-
+-  const holdDays = Number(
+-    order.payoutHoldDaysSnapshot
+-  );
+-
+-  const grossAmount = Number(
+-    order.commissionBaseAmount
+-  );
+-
+-  const commissionAmount = Number(
+-    order.platformCommissionAmount
+-  );
+-
+-  const netAmount = Number(
+-    order.sellerNetAmount
+-  );
++  const commissionRate = Number(order.commissionRateSnapshot);
++  const holdDays = Number(order.payoutHoldDaysSnapshot);
++  const grossAmount = Number(order.commissionBaseAmount);
++  const commissionAmount = Number(order.platformCommissionAmount);
++  const sellerEarningsAmount = Number(order.sellerNetAmount);
+ 
+   if (
+     !Number.isFinite(commissionRate) ||
+@@ -179,31 +124,22 @@ const createPayoutForDeliveredOrder = async ({
+     holdDays > 365 ||
+     !Number.isFinite(grossAmount) ||
+     !Number.isFinite(commissionAmount) ||
+-    !Number.isFinite(netAmount) ||
++    !Number.isFinite(sellerEarningsAmount) ||
+     grossAmount < 0 ||
+     commissionAmount < 0 ||
+-    netAmount < 0
++    sellerEarningsAmount < 0
+   ) {
+-    throw new Error(
+-      "The order contains invalid payout financial snapshots."
+-    );
++    throw new Error("The order contains invalid payout financial snapshots.");
+   }
+ 
+   const deliveredAt = order.deliveredAt || new Date();
+ 
+   const eligibleAt = new Date(
+-    deliveredAt.getTime() +
+-      holdDays * 24 * 60 * 60 * 1000
++    deliveredAt.getTime() + holdDays * 24 * 60 * 60 * 1000
+   );
+ 
+   const initialStatus =
+-    eligibleAt.getTime() <= Date.now()
+-      ? "available"
+-      : "on_hold";
+-
+-  // ----------------------------------------------
+-  // CREATE PAYOUT RECORD
+-  // ----------------------------------------------
++    eligibleAt.getTime() <= Date.now() ? "available" : "on_hold";
+ 
+   const [payout] = await Payout.create(
+     [
+@@ -211,25 +147,106 @@ const createPayoutForDeliveredOrder = async ({
+         orderId: order._id,
+         sellerId: order.sellerId,
+         customerId: order.customerId,
+-
+         currency: "BDT",
+-
+         grossAmount: roundMoney(grossAmount),
+         commissionRate,
+         commissionAmount: roundMoney(commissionAmount),
+-        netAmount: roundMoney(netAmount),
+-
++        sellerEarningsAmount: roundMoney(sellerEarningsAmount),
++        recoveryDeduction: 0,
++        refundDeduction: 0,
++        refundedGrossAmount: 0,
++        netAmount: roundMoney(sellerEarningsAmount),
+         holdDays,
+         eligibleAt,
+         status: initialStatus,
++        disputeHold: false,
+       },
+     ],
+     { session }
+   );
+ 
+-  // ----------------------------------------------
+-  // SYSTEM AUDIT LOG
+-  // ----------------------------------------------
++  // Recover approved refunds from previous orders before the seller is paid.
++  let remainingPayable = roundMoney(sellerEarningsAmount);
++  let totalRecoveryDeduction = 0;
++
++  if (remainingPayable > 0) {
++    const recoveries = await SellerRecovery.find({
++      sellerId: order.sellerId,
++      status: { $in: ["pending", "partially_recovered"] },
++      remainingAmount: { $gt: 0 },
++    })
++      .sort({ createdAt: 1, _id: 1 })
++      .session(session);
++
++    for (const recovery of recoveries) {
++      if (remainingPayable <= 0) break;
++
++      const beforeRemaining = Number(recovery.remainingAmount || 0);
++
++      const applied = roundMoney(
++        Math.min(beforeRemaining, remainingPayable)
++      );
++
++      if (applied <= 0) continue;
++
++      recovery.remainingAmount = roundMoney(beforeRemaining - applied);
++
++      recovery.recoveredAmount = roundMoney(
++        Number(recovery.recoveredAmount || 0) + applied
++      );
++
++      recovery.lastPayoutId = payout._id;
++
++      recovery.status =
++        recovery.remainingAmount <= 0.001
++          ? "recovered"
++          : "partially_recovered";
++
++      recovery.recoveredAt =
++        recovery.status === "recovered" ? new Date() : null;
++
++      await recovery.save({ session });
++
++      remainingPayable = roundMoney(remainingPayable - applied);
++
++      totalRecoveryDeduction = roundMoney(
++        totalRecoveryDeduction + applied
++      );
++
++      await writeAuditLog({
++        actorRole: "system",
++        action: "SELLER_RECOVERY_APPLIED",
++        targetType: "SellerRecovery",
++        targetId: recovery._id,
++        changes: {
++          before: {
++            remainingAmount: beforeRemaining,
++            recoveredAmount: roundMoney(
++              Number(recovery.recoveredAmount || 0) - applied
++            ),
++          },
++          after: {
++            remainingAmount: recovery.remainingAmount,
++            recoveredAmount: recovery.recoveredAmount,
++            appliedAmount: applied,
++            payoutId: payout._id.toString(),
++            status: recovery.status,
++          },
++        },
++        session,
++      });
++    }
++  }
++
++  payout.recoveryDeduction = roundMoney(totalRecoveryDeduction);
++  payout.netAmount = roundMoney(remainingPayable);
++
++  if (payout.netAmount <= 0.001) {
++    payout.netAmount = 0;
++    payout.status = "cancelled";
++  }
++
++  await payout.save({ session });
+ 
+   await writeAuditLog({
+     actorRole: "system",
+@@ -244,6 +261,8 @@ const createPayoutForDeliveredOrder = async ({
+         grossAmount: payout.grossAmount,
+         commissionRate: payout.commissionRate,
+         commissionAmount: payout.commissionAmount,
++        sellerEarningsAmount: payout.sellerEarningsAmount,
++        recoveryDeduction: payout.recoveryDeduction,
+         netAmount: payout.netAmount,
+         holdDays: payout.holdDays,
+         eligibleAt: payout.eligibleAt,
