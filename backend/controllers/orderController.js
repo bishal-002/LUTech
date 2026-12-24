@@ -444,12 +444,13 @@ const changeOrderStatus = async (
       });
 
       // ------------------------------------------------
-      // CREATE SELLER PAYOUT WHEN COD ORDER IS DELIVERED
+      // CREATE SELLER PAYOUT WHEN A PAID ORDER IS DELIVERED
+      // COD orders become paid at delivery above; WALLET
+      // orders were already paid at checkout.
       // ------------------------------------------------
 
       if (
         status === "delivered" &&
-        currentOrder.paymentMethod === "COD" &&
         currentOrder.paymentStatus === "paid"
       ) {
         await createPayoutForDeliveredOrder({

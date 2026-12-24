@@ -36,8 +36,9 @@ const refreshMaturedPayouts = async () => {
   };
 };
 
-// Create a payout from a delivered COD order and apply any outstanding
-// seller refund recoveries in FIFO order before the payable is released.
+// Create a payout from a delivered, paid COD or WALLET order and apply any
+// outstanding seller refund recoveries in FIFO order before the payable
+// is released.
 // This function must run inside the order-delivery transaction.
 const createPayoutForDeliveredOrder = async ({ order, session }) => {
   if (!order || !session) {
@@ -46,11 +47,13 @@ const createPayoutForDeliveredOrder = async ({ order, session }) => {
 
   if (
     order.status !== "delivered" ||
-    order.paymentMethod !== "COD" ||
+    !["COD", "WALLET"].includes(
+      order.paymentMethod
+    ) ||
     order.paymentStatus !== "paid"
   ) {
     throw new Error(
-      "A payout can only be created for a delivered and paid COD order."
+      "A payout can only be created for a delivered and paid COD or WALLET order."
     );
   }
 
