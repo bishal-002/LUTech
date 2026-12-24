@@ -665,7 +665,6 @@ const approveDeposit = async (req, res) => {
 
       approvedDeposit = updatedDeposit;
 
-      approvedDeposit = deposit;
     });
 
     return res.json({
