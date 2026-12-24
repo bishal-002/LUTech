@@ -259,6 +259,13 @@ const completeAdminRefund = async (req, res) => {
         );
       }
 
+      if (refund.paymentMethod === "wallet") {
+        throw createControllerError(
+          409,
+          "Wallet refunds are credited automatically and cannot be completed manually."
+        );
+      }
+
       if (!["approved", "failed"].includes(refund.status)) {
         throw createControllerError(
           409,
@@ -373,6 +380,13 @@ const markAdminRefundFailed = async (req, res) => {
         throw createControllerError(
           409,
           "A completed refund cannot be marked as failed."
+        );
+      }
+
+      if (refund.paymentMethod === "wallet") {
+        throw createControllerError(
+          409,
+          "Wallet refunds cannot be marked as failed manually."
         );
       }
 

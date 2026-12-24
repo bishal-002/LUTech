@@ -93,8 +93,18 @@ const refundSchema = new mongoose.Schema({
   },
   paymentMethod: {
     type: String,
-    enum: ["bank_transfer", "mfs", ""],
+    enum: ["bank_transfer", "mfs", "wallet", ""],
     default: "",
+  },
+  walletId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Wallet",
+    default: null,
+  },
+  walletTransactionId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "WalletTransaction",
+    default: null,
   },
   transactionReference: {
     type: String,

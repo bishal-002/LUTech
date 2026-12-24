@@ -6,6 +6,13 @@ const Payout = require("../models/Payout");
 const Dispute = require("../models/Dispute");
 const Refund = require("../models/Refund");
 const SellerRecovery = require("../models/SellerRecovery");
+const Wallet = require("../models/Wallet");
+const WalletTransaction = require("../models/WalletTransaction");
+
+const {
+  parseMoneyToPoisha,
+  poishaToMoney,
+} = require("../services/walletMoneyService");
 
 const {
   getPlatformSettings,
@@ -389,6 +396,143 @@ const releaseDisputePayoutHold = async (orderId, session) => {
   return payout;
 };
 
+// Credit an approved wallet refund inside the caller's transaction.
+// The WalletTransaction unique partial index on (referenceId, type: "refund")
+// guarantees the same refund document can never credit a wallet twice.
+const creditWalletRefund = async ({
+  refund,
+  adminId,
+  note,
+  session,
+}) => {
+  const wallet = await Wallet.findOne({
+    customerId: refund.customerId,
+  }).session(session);
+
+  if (!wallet) {
+    throw createControllerError(
+      409,
+      "The customer's LUTech wallet could not be found for this refund."
+    );
+  }
+
+  let balanceBeforePoisha;
+  let refundAmountPoisha;
+
+  try {
+    balanceBeforePoisha = parseMoneyToPoisha(wallet.balance);
+    refundAmountPoisha = parseMoneyToPoisha(refund.approvedAmount);
+  } catch {
+    throw createControllerError(
+      409,
+      "The wallet balance or refund amount could not be validated."
+    );
+  }
+
+  if (!Number.isSafeInteger(refundAmountPoisha) || refundAmountPoisha < 1) {
+    throw createControllerError(
+      400,
+      "The wallet refund amount must be a positive BDT amount."
+    );
+  }
+
+  const balanceAfterPoisha = balanceBeforePoisha + refundAmountPoisha;
+
+  if (!Number.isSafeInteger(balanceAfterPoisha)) {
+    throw createControllerError(
+      409,
+      "The resulting wallet balance is outside the supported range."
+    );
+  }
+
+  const balanceBefore = poishaToMoney(balanceBeforePoisha);
+  const balanceAfter = poishaToMoney(balanceAfterPoisha);
+  const refundAmount = poishaToMoney(refundAmountPoisha);
+
+  wallet.balance = balanceAfter;
+  await wallet.save({ session });
+
+  // The unique partial index is the last line of defence. A duplicate
+  // refund credit surfaces as a duplicate key error and aborts the
+  // surrounding transaction, rolling back the wallet balance change.
+  const [walletTransaction] = await WalletTransaction.create(
+    [
+      {
+        walletId: wallet._id,
+        customerId: wallet.customerId,
+        type: "refund",
+        direction: "credit",
+        amount: refundAmount,
+        balanceBefore,
+        balanceAfter,
+        referenceId: refund._id,
+        description: `Wallet refund for order ${refund.orderId}`,
+        performedBy: adminId,
+      },
+    ],
+    { session }
+  );
+
+  // Guarded update: only an approved refund can be completed. This keeps
+  // the refund status transition idempotent at the database level too.
+  const completedRefund = await Refund.findOneAndUpdate(
+    {
+      _id: refund._id,
+      status: "approved",
+    },
+    {
+      $set: {
+        status: "completed",
+        paymentMethod: "wallet",
+        transactionReference: `WALLET-${walletTransaction._id}`,
+        processedBy: adminId,
+        processedAt: new Date(),
+        processingNote: note,
+        failureReason: "",
+        walletId: wallet._id,
+        walletTransactionId: walletTransaction._id,
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+      session,
+    }
+  );
+
+  if (!completedRefund) {
+    throw createControllerError(
+      409,
+      "This wallet refund has already been processed."
+    );
+  }
+
+  await writeAuditLog({
+    adminId,
+    action: "WALLET_REFUND_CREDITED",
+    targetType: "Refund",
+    targetId: refund._id,
+    changes: {
+      before: {
+        status: "approved",
+        walletBalance: balanceBefore,
+      },
+      after: {
+        status: "completed",
+        paymentMethod: "wallet",
+        walletId: wallet._id.toString(),
+        walletTransactionId: walletTransaction._id.toString(),
+        amount: refundAmount,
+        walletBalance: balanceAfter,
+      },
+    },
+    note,
+    session,
+  });
+
+  return { wallet, walletTransaction, refund: completedRefund };
+};
+
 const populateDispute = (query) =>
   query
     .populate(
@@ -421,13 +565,6 @@ const createCustomerDispute = async (req, res) => {
     const refundDestination = req.body.refundDestination
       ? buildEncryptedRefundDestination(req.body.refundDestination)
       : null;
-
-    if (requestedResolution === "refund" && !refundDestination) {
-      return res.status(400).json({
-        message:
-          "A bank transfer or MFS refund destination is required when requesting a refund.",
-      });
-    }
 
     if (!mongoose.isValidObjectId(orderId)) {
       return res.status(400).json({
@@ -474,6 +611,19 @@ const createCustomerDispute = async (req, res) => {
         throw createControllerError(
           409,
           "A dispute can only be opened for a delivered and paid order."
+        );
+      }
+
+      // WALLET orders are refunded to the customer's LUTech wallet, so
+      // no bank/MFS destination is required. COD orders keep it.
+      if (
+        requestedResolution === "refund" &&
+        order.paymentMethod !== "WALLET" &&
+        !refundDestination
+      ) {
+        throw createControllerError(
+          400,
+          "A bank transfer or MFS refund destination is required when requesting a refund."
         );
       }
 
@@ -1258,9 +1408,26 @@ const resolveAdminDispute = async (req, res) => {
 
       const now = new Date();
       let refund = null;
+      let walletRefund = false;
 
       if (decision === "refund") {
-        if (!dispute.refundDestination) {
+        const order = await Order.findById(dispute.orderId)
+          .select("+commissionRateSnapshot")
+          .session(session);
+
+        if (!order || order.paymentStatus !== "paid") {
+          throw createControllerError(
+            409,
+            "The paid order could not be verified for refund approval."
+          );
+        }
+
+        // WALLET orders are refunded automatically into the customer's
+        // LUTech wallet, so no bank/MFS destination is required. COD
+        // orders keep the existing manual transfer workflow.
+        walletRefund = order.paymentMethod === "WALLET";
+
+        if (!walletRefund && !dispute.refundDestination) {
           throw createControllerError(
             409,
             "The customer has not saved a refund destination. Ask the customer to add bank/MFS details before approving a refund."
@@ -1280,17 +1447,6 @@ const resolveAdminDispute = async (req, res) => {
           throw createControllerError(
             400,
             "The approved refund must be greater than zero and cannot exceed the requested refundable amount."
-          );
-        }
-
-        const order = await Order.findById(dispute.orderId)
-          .select("+commissionRateSnapshot")
-          .session(session);
-
-        if (!order || order.paymentStatus !== "paid") {
-          throw createControllerError(
-            409,
-            "The paid order could not be verified for refund approval."
           );
         }
 
@@ -1338,7 +1494,9 @@ const resolveAdminDispute = async (req, res) => {
               approvedAmount: amount,
               sellerRecoveryAmount,
               commissionReversalAmount,
-              refundDestination: dispute.refundDestination,
+              refundDestination: walletRefund
+                ? undefined
+                : dispute.refundDestination,
               status: "approved",
             },
           ],
@@ -1524,6 +1682,21 @@ const resolveAdminDispute = async (req, res) => {
             session,
           });
         }
+
+        // WALLET orders receive the approved amount directly into the
+        // customer's LUTech wallet. This runs inside the same transaction
+        // as refund creation, dispute resolution and seller recovery, so
+        // all of them commit or roll back together.
+        if (walletRefund) {
+          const credited = await creditWalletRefund({
+            refund,
+            adminId: req.user._id,
+            note,
+            session,
+          });
+
+          refund = credited.refund;
+        }
       }
 
       // Release the payout hold for non-refund decisions and for
@@ -1605,6 +1778,7 @@ const resolveAdminDispute = async (req, res) => {
       resultIds = {
         disputeId: dispute._id,
         refundId: refund?._id || null,
+        walletRefund,
       };
     });
 
@@ -1619,7 +1793,9 @@ const resolveAdminDispute = async (req, res) => {
     return res.status(200).json({
       message:
         decision === "refund"
-          ? "Dispute resolved and refund approved. Complete the manual BDT transfer to finish the refund."
+          ? resultIds.walletRefund
+            ? "Dispute resolved and the approved refund was credited to the customer's LUTech wallet."
+            : "Dispute resolved and refund approved. Complete the manual BDT transfer to finish the refund."
           : decision === "replacement"
             ? "Dispute resolved with a replacement decision."
             : "Dispute rejected.",

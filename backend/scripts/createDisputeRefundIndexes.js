@@ -13,6 +13,7 @@ const Dispute = require("../models/Dispute");
 const Refund = require("../models/Refund");
 const SellerRecovery = require("../models/SellerRecovery");
 const Payout = require("../models/Payout");
+const WalletTransaction = require("../models/WalletTransaction");
 
 const run = async () => {
   try {
@@ -27,6 +28,7 @@ const run = async () => {
       Refund.createIndexes(),
       SellerRecovery.createIndexes(),
       Payout.createIndexes(),
+      WalletTransaction.createIndexes(),
     ]);
 
     console.log(

@@ -97,6 +97,21 @@ walletTransactionSchema.index(
   }
 );
 
+// A refund document can create only one wallet refund credit transaction.
+// This is the database-level guard against crediting the same refund twice.
+walletTransactionSchema.index(
+  { referenceId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      type: "refund",
+      direction: "credit",
+      referenceId: { $type: "objectId" },
+    },
+    name: "unique_wallet_refund_credit",
+  }
+);
+
 module.exports =
   mongoose.models.WalletTransaction ||
   mongoose.model("WalletTransaction", walletTransactionSchema);
