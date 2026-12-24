@@ -44,15 +44,6 @@ export const createDepositRequest = async (depositData) => {
   return response.data;
 };
 
-// Override axiosClient's default application/json header.
-// This request must use multipart/form-data because the backend
-// uses Multer (upload.single("receipt")) to receive the file.
-const multipartConfig = {
-  headers: {
-    "Content-Type": "multipart/form-data",
-  },
-};
-
 export const uploadDepositReceipt = async (depositId, file) => {
   const formData = new FormData();
 
@@ -60,8 +51,7 @@ export const uploadDepositReceipt = async (depositId, file) => {
 
   const response = await axiosClient.post(
     `/wallet/deposits/${depositId}/receipt`,
-    formData,
-    multipartConfig
+    formData
   );
 
   return response.data;
