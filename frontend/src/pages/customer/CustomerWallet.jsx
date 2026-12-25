@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import Navbar from "../../components/Navbar";
@@ -13,6 +13,7 @@ import {
   getCustomerDeposits,
   getCustomerWallet,
   getWalletTransactions,
+  uploadDepositReceipt,
 } from "../../services/walletService";
 
 // ======================================================
@@ -23,6 +24,20 @@ const MAX_BANK_ACCOUNTS = 5;
 
 const MIN_DEPOSIT = 1;
 const MAX_DEPOSIT = 1000000;
+
+const MAX_RECEIPT_SIZE_BYTES = 10 * 1024 * 1024;
+
+const ALLOWED_RECEIPT_MIME_TYPES = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+];
+
+const ALLOWED_RECEIPT_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png", ".webp"];
+
+const RECEIPT_ACCEPT_ATTRIBUTE =
+  ".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp";
 
 const MONEY_PATTERN = /^\d{1,9}(\.\d{1,2})?$/;
 const ACCOUNT_NUMBER_PATTERN = /^[A-Za-z0-9-]{6,34}$/;
@@ -138,6 +153,47 @@ function getTransactionTypeLabel(type) {
   return TRANSACTION_TYPE_LABELS[type] || "Transaction";
 }
 
+function formatFileSize(bytes) {
+  const size = Number(bytes || 0);
+
+  if (!Number.isFinite(size) || size <= 0) return "0 KB";
+
+  if (size >= 1024 * 1024) {
+    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  return `${Math.max(1, Math.round(size / 1024))} KB`;
+}
+
+function validateReceiptFile(file) {
+  if (!file) {
+    return "Select a receipt file to upload.";
+  }
+
+  const fileName = String(file.name || "").toLowerCase();
+  const hasAllowedExtension = ALLOWED_RECEIPT_EXTENSIONS.some((extension) =>
+    fileName.endsWith(extension)
+  );
+  const fileType = String(file.type || "").toLowerCase();
+  const hasAllowedType = ALLOWED_RECEIPT_MIME_TYPES.includes(fileType);
+
+  if (!hasAllowedExtension && !hasAllowedType) {
+    return "Unsupported file format. Upload a PDF, JPEG, PNG or WebP file.";
+  }
+
+  if (fileType && !hasAllowedType) {
+    return "Unsupported file format. Upload a PDF, JPEG, PNG or WebP file.";
+  }
+
+  if (Number(file.size) > MAX_RECEIPT_SIZE_BYTES) {
+    return `Receipt file is too large (${formatFileSize(
+      file.size
+    )}). Maximum allowed size is 10 MB.`;
+  }
+
+  return "";
+}
+
 // ======================================================
 // COMPONENT
 // ======================================================
@@ -163,6 +219,13 @@ function CustomerWallet() {
   const [depositError, setDepositError] = useState("");
   const [depositConfirmation, setDepositConfirmation] = useState(null);
   const [submittingDeposit, setSubmittingDeposit] = useState(false);
+
+  // Deposit receipt upload state (kept in memory only)
+  const [receiptFile, setReceiptFile] = useState(null);
+  const [receiptError, setReceiptError] = useState("");
+  const [receiptMessage, setReceiptMessage] = useState("");
+  const [uploadingReceipt, setUploadingReceipt] = useState(false);
+  const receiptInputRef = useRef(null);
 
   const bankAccounts = useMemo(
     () =>
@@ -463,6 +526,11 @@ function CustomerWallet() {
     setDepositError("");
     setDepositConfirmation(null);
 
+    // A new deposit request invalidates any pending receipt selection.
+    setReceiptFile(null);
+    setReceiptError("");
+    setReceiptMessage("");
+
     const validationError = validateDepositForm();
 
     if (validationError) {
@@ -495,6 +563,85 @@ function CustomerWallet() {
       setDepositError(getErrorMessage(error));
     } finally {
       setSubmittingDeposit(false);
+    }
+  };
+
+  // ====================================================
+  // DEPOSIT RECEIPT UPLOAD
+  // ====================================================
+
+  const handleSelectReceipt = (event) => {
+    const file = event.target.files?.[0] || null;
+
+    setReceiptMessage("");
+
+    if (!file) {
+      setReceiptFile(null);
+      setReceiptError("");
+      return;
+    }
+
+    const validationError = validateReceiptFile(file);
+
+    // Never keep an invalid file in state so the customer cannot
+    // accidentally submit it.
+    if (validationError) {
+      setReceiptFile(null);
+      setReceiptError(validationError);
+
+      if (receiptInputRef.current) {
+        receiptInputRef.current.value = "";
+      }
+
+      return;
+    }
+
+    setReceiptFile(file);
+    setReceiptError("");
+  };
+
+  const handleUploadReceipt = async () => {
+    if (uploadingReceipt) return;
+
+    const depositId = depositConfirmation?.deposit?._id;
+
+    if (!depositId) {
+      setReceiptError(
+        "Deposit request details are unavailable. Refresh the page and submit a new deposit request."
+      );
+      return;
+    }
+
+    const validationError = validateReceiptFile(receiptFile);
+
+    if (validationError) {
+      setReceiptError(validationError);
+      return;
+    }
+
+    setReceiptError("");
+    setReceiptMessage("");
+    setUploadingReceipt(true);
+
+    try {
+      const response = await uploadDepositReceipt(depositId, receiptFile);
+
+      setReceiptMessage(
+        response?.message || "Receipt uploaded successfully."
+      );
+
+      // Drop the file from component state after a successful upload.
+      setReceiptFile(null);
+
+      if (receiptInputRef.current) {
+        receiptInputRef.current.value = "";
+      }
+
+      await loadWalletData({ silent: true });
+    } catch (error) {
+      setReceiptError(getErrorMessage(error));
+    } finally {
+      setUploadingReceipt(false);
     }
   };
 
