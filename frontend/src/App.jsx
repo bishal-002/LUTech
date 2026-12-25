@@ -37,6 +37,7 @@ import CustomerNotificationPreferences from "./pages/customer/CustomerNotificati
 import CustomerDisputes from "./pages/customer/CustomerDisputes";
 import CustomerDisputeCreate from "./pages/customer/CustomerDisputeCreate";
 import CustomerDisputeDetails from "./pages/customer/CustomerDisputeDetails";
+import CustomerWallet from "./pages/customer/CustomerWallet";
 
 // Seller Pages
 import SellerHome from "./pages/seller/SellerHome";
@@ -255,6 +256,10 @@ function App() {
             <Route
               path="/account/disputes/:disputeId"
               element={<CustomerDisputeDetails />}
+            />
+            <Route
+              path="/account/wallet"
+              element={<CustomerWallet />}
             />
           </Route>
         </Route>
