@@ -165,6 +165,17 @@ function formatFileSize(bytes) {
   return `${Math.max(1, Math.round(size / 1024))} KB`;
 }
 
+function getReceiptFormatLabel(mimeType) {
+  const type = String(mimeType || "").toLowerCase();
+
+  if (type === "application/pdf") return "PDF";
+  if (type === "image/jpeg") return "JPEG";
+  if (type === "image/png") return "PNG";
+  if (type === "image/webp") return "WebP";
+
+  return "";
+}
+
 function validateReceiptFile(file) {
   if (!file) {
     return "Select a receipt file to upload.";
@@ -226,6 +237,14 @@ function CustomerWallet() {
   const [receiptMessage, setReceiptMessage] = useState("");
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
   const receiptInputRef = useRef(null);
+
+  // Deposit history receipt upload state, keyed by deposit id so
+  // selections and feedback stay independent per deposit entry.
+  const [historyReceiptFiles, setHistoryReceiptFiles] = useState({});
+  const [historyReceiptErrors, setHistoryReceiptErrors] = useState({});
+  const [historyReceiptMessages, setHistoryReceiptMessages] = useState({});
+  const [historyReceiptUploading, setHistoryReceiptUploading] = useState({});
+  const historyReceiptInputRefs = useRef(new Map());
 
   const bankAccounts = useMemo(
     () =>
@@ -642,6 +661,184 @@ function CustomerWallet() {
       setReceiptError(getErrorMessage(error));
     } finally {
       setUploadingReceipt(false);
+    }
+  };
+
+  // ====================================================
+  // DEPOSIT HISTORY RECEIPT UPLOAD (per deposit id)
+  // ====================================================
+
+  const setHistoryReceiptInputRef = (depositId, node) => {
+    if (!depositId) return;
+
+    if (node) {
+      historyReceiptInputRefs.current.set(depositId, node);
+    } else {
+      historyReceiptInputRefs.current.delete(depositId);
+    }
+  };
+
+  const resetHistoryReceiptInput = (depositId) => {
+    const input = historyReceiptInputRefs.current.get(depositId);
+
+    if (input) {
+      input.value = "";
+    }
+  };
+
+  const handleSelectHistoryReceipt = (depositId, event) => {
+    const input = event.target;
+    const file = input.files?.[0] || null;
+
+    setHistoryReceiptMessages((current) => {
+      if (!current[depositId]) return current;
+
+      const next = { ...current };
+
+      delete next[depositId];
+
+      return next;
+    });
+
+    if (!file) {
+      setHistoryReceiptFiles((current) => {
+        if (!current[depositId]) return current;
+
+        const next = { ...current };
+
+        delete next[depositId];
+
+        return next;
+      });
+
+      setHistoryReceiptErrors((current) => {
+        if (!current[depositId]) return current;
+
+        const next = { ...current };
+
+        delete next[depositId];
+
+        return next;
+      });
+
+      return;
+    }
+
+    const validationError = validateReceiptFile(file);
+
+    // Never keep an invalid file so it cannot be submitted.
+    if (validationError) {
+      setHistoryReceiptFiles((current) => {
+        if (!current[depositId]) return current;
+
+        const next = { ...current };
+
+        delete next[depositId];
+
+        return next;
+      });
+
+      setHistoryReceiptErrors((current) => ({
+        ...current,
+        [depositId]: validationError,
+      }));
+
+      input.value = "";
+
+      return;
+    }
+
+    setHistoryReceiptFiles((current) => ({ ...current, [depositId]: file }));
+
+    setHistoryReceiptErrors((current) => {
+      if (!current[depositId]) return current;
+
+      const next = { ...current };
+
+      delete next[depositId];
+
+      return next;
+    });
+  };
+
+  const handleUploadHistoryReceipt = async (deposit) => {
+    const depositId = deposit?._id;
+
+    if (!depositId || historyReceiptUploading[depositId]) return;
+
+    const selectedFile = historyReceiptFiles[depositId] || null;
+
+    const validationError = validateReceiptFile(selectedFile);
+
+    if (validationError) {
+      setHistoryReceiptErrors((current) => ({
+        ...current,
+        [depositId]: validationError,
+      }));
+
+      return;
+    }
+
+    setHistoryReceiptErrors((current) => {
+      if (!current[depositId]) return current;
+
+      const next = { ...current };
+
+      delete next[depositId];
+
+      return next;
+    });
+
+    setHistoryReceiptMessages((current) => {
+      if (!current[depositId]) return current;
+
+      const next = { ...current };
+
+      delete next[depositId];
+
+      return next;
+    });
+
+    setHistoryReceiptUploading((current) => ({
+      ...current,
+      [depositId]: true,
+    }));
+
+    try {
+      const response = await uploadDepositReceipt(depositId, selectedFile);
+
+      setHistoryReceiptMessages((current) => ({
+        ...current,
+        [depositId]:
+          response?.message || "Receipt uploaded successfully.",
+      }));
+
+      setHistoryReceiptFiles((current) => {
+        if (!current[depositId]) return current;
+
+        const next = { ...current };
+
+        delete next[depositId];
+
+        return next;
+      });
+
+      resetHistoryReceiptInput(depositId);
+
+      await loadWalletData({ silent: true });
+    } catch (error) {
+      setHistoryReceiptErrors((current) => ({
+        ...current,
+        [depositId]: getErrorMessage(error),
+      }));
+    } finally {
+      setHistoryReceiptUploading((current) => {
+        const next = { ...current };
+
+        delete next[depositId];
+
+        return next;
+      });
     }
   };
 
