@@ -1181,6 +1181,84 @@ function CustomerWallet() {
                           </span>
                         </div>
                       )}
+
+                      {/* Receipt upload for the deposit just submitted */}
+                      <div className="mt-4 rounded-lg border border-green-200 bg-white p-4 text-[#20332B]">
+                        <p className="text-xs font-bold uppercase tracking-wider text-[#68766F]">
+                          Upload Transfer Receipt
+                        </p>
+
+                        <p className="mt-1 text-xs leading-5 text-[#68766F]">
+                          Attach the receipt for this deposit so an
+                          administrator can verify your transfer
+                          faster.
+                        </p>
+
+                        <div className="mt-3">
+                          <label
+                            htmlFor="deposit-receipt-file"
+                            className={fieldLabelClass}
+                          >
+                            Receipt File
+                          </label>
+
+                          <input
+                            id="deposit-receipt-file"
+                            ref={receiptInputRef}
+                            type="file"
+                            accept={RECEIPT_ACCEPT_ATTRIBUTE}
+                            disabled={uploadingReceipt}
+                            onChange={handleSelectReceipt}
+                            className="mt-1 block w-full cursor-pointer rounded-lg border border-[#E5E9E5] bg-[#F9FAF9] px-3 py-2 text-xs text-[#20332B] file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-[#1A2E26] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-[#29483A] disabled:cursor-not-allowed disabled:opacity-60"
+                          />
+
+                          <p className="mt-1 text-[11px] leading-5 text-[#89958D]">
+                            Accepted formats: PDF, JPG, PNG and WebP.
+                            Maximum file size: 10 MB.
+                          </p>
+                        </div>
+
+                        {receiptFile && (
+                          <div className="mt-3 rounded-lg border border-[#E5E9E5] bg-[#F9FAF9] px-3 py-2 text-[11px]">
+                            <p className="break-all font-semibold text-[#20332B]">
+                              {receiptFile.name}
+                            </p>
+
+                            <p className="mt-0.5 tabular-nums text-[#89958D]">
+                              {formatFileSize(receiptFile.size)}
+                            </p>
+                          </div>
+                        )}
+
+                        {receiptError && (
+                          <div
+                            role="alert"
+                            className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+                          >
+                            {receiptError}
+                          </div>
+                        )}
+
+                        {receiptMessage && (
+                          <div
+                            role="status"
+                            className="mt-3 rounded-lg border border-green-300 bg-green-50 px-3 py-2 text-xs font-semibold text-green-800"
+                          >
+                            {receiptMessage}
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={handleUploadReceipt}
+                          disabled={!receiptFile || uploadingReceipt}
+                          className="mt-3 w-full rounded-lg bg-[#1A2E26] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#29483A] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                        >
+                          {uploadingReceipt
+                            ? "Uploading..."
+                            : "Upload Receipt"}
+                        </button>
+                      </div>
                     </div>
                   )}
 
@@ -1371,8 +1449,9 @@ function CustomerWallet() {
 
                       <p className="text-[11px] leading-5 text-[#89958D]">
                         Deposit requests stay pending until an
-                        administrator verifies the transfer. Receipt
-                        upload will be available in a later step.
+                        administrator verifies the transfer. You can
+                        upload the transfer receipt right after
+                        submitting your request.
                       </p>
                     </form>
                   )}
