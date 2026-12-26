@@ -278,31 +278,55 @@ These two banner images are the only frontend file moves proposed. `hero.png` st
 
 ## 19. Action summary
 
-| Action | Count | Where |
-|--------|-------|-------|
-| `KEEP` | 227 tracked files | 3,207 tracked minus every other bucket: 2,944 `UNTRACK` + 15 `DELETE` + 18 `MOVE` + 3 `RENAME` = 2,980. Includes 33 controllers, 28 routes, 21 models, 16 services, 10 middleware, 2 config, 1 job, 1 util, `server.js`, both manifests and lockfiles, 9 frontend services, 17 components, 50 pages, 6 `assets/categories/*.webp` plus `assets/hero.png` under manual review, 6 frontend config files, 2 `frontend/public/*.svg` |
-| `UNTRACK` | 2,944 tracked paths | 2,941 files under `backend/node_modules/` + `backend/.env` + `frontend/.env` + 1 private proof image. The 12 `public_uploads` files become `UNTRACK` only if the tracking-policy review decides against keeping them |
-| `MOVE` | 18 tracked files | 14 backend files (2 to `scripts/bootstrap/`, 7 to `scripts/migrations/`, 4 to `scripts/diagnostics/`, plus `testConnection.js` to `scripts/diagnostics/`), 2 banner images to `src/assets/banners/`, 2 docs to `docs/api/` and `docs/database/` |
-| `RENAME` | 3 tracked files | `scripts/checkoutTests.js`, `scripts/checkoutControllerIntegrationTests.js`, `scripts/controllerE2E.js` into `backend/tests/{unit,integration,e2e}/` |
-| `DELETE` | 15 tracked files | 8 root artifacts (`.audit_diff.txt`, `.audit_payout_diff.txt`, `.build_out.txt`, `_eslint2.txt`, `_eslint3.txt`, `_eslint4.txt`, `_eslint_out.txt`, `.tmp_head_deposits.jsx`) + 6 `backend/*.txt` + `backend/scripts/finalSummary.txt` |
-| `CREATE` | 2 new files | `backend/.env.example`, `frontend/.env.example` |
-| `MANUAL REVIEW` | 8 items | `routes/testEmailRoute.js`, `components/SearchBar.jsx`, `assets/hero.png`, `frontend/astryx-component-audit.txt`, empty `private_uploads/seller-kyc/` folder, `public_uploads` tracking policy, empty `frontend/src/routes/`, `pages/customer/CustomerProfileDetails.jsx` |
+Every tracked file is assigned to exactly one bucket. The tracked total is 3,211 (3,207 at audit time plus the 4 maintenance documents committed under `docs/maintenance/`). `CREATE` is listed separately because new files are not part of the tracked-file total.
 
-The per-section tables are authoritative; these counts are rolled up from those rows. Directory-level rows (`backend/private_uploads/`, `backend/public_uploads/products/images/`, the four `docs/maintenance/*.md` files) describe location policy for files counted individually in another bucket, so they are not added to any count.
+| Action | Tracked files | Where |
+|--------|---------------|-------|
+| `KEEP` | 214 | Remainder after every other bucket. Composition below |
+| `UNTRACK` | 2,944 | 2,941 `backend/node_modules/*` + `backend/.env` + `frontend/.env` + 1 private proof image |
+| `MOVE` | 18 | 14 backend files + 2 banner images + 2 docs |
+| `RENAME` | 3 | `checkoutTests.js`, `checkoutControllerIntegrationTests.js`, `controllerE2E.js` |
+| `DELETE` | 15 | 8 root artifacts + 6 `backend/*.txt` + `backend/scripts/finalSummary.txt` |
+| `MANUAL REVIEW` | 17 | 5 single-file items + 12 `public_uploads` files under tracking-policy review |
+| **Total** | **3,211** | 214 + 2,944 + 18 + 3 + 15 + 17 |
+| `CREATE` | 2 new files | `backend/.env.example`, `frontend/.env.example`, excluded from the total |
+
+### Composition of each bucket
+
+| Bucket | Files |
+|--------|-------|
+| `KEEP` (214) | backend: 33 controllers + 27 routes (`testEmailRoute.js` excluded, it is `MANUAL REVIEW`) + 21 models + 16 services + 10 middleware + 2 config + 1 job + 1 util + `server.js` + 2 manifests = 114. Root: `.gitignore`, `README.md` = 2. Frontend root and `public/`: `.gitignore`, `README.md`, `eslint.config.js`, `index.html`, `package.json`, `package-lock.json`, `vite.config.js`, `public/favicon.svg`, `public/icons.svg` = 9. Frontend `src/` (90 tracked minus 5 not kept): `App.jsx`, `main.jsx`, `index.css`, `api/axiosClient.js`, 6 `assets/categories/*.webp`, 16 components, `context/AuthContext.jsx`, 49 pages, 9 services = 85. Docs kept: the 4 `docs/maintenance/*.md` = 4. Total 114 + 2 + 9 + 85 + 4 = 214 |
+| `MOVE` (18) | 2 `scripts/bootstrap/` + 7 `scripts/migrations/` + 4 `scripts/diagnostics/` + `testConnection.js` = 14 backend; 2 banner images; 2 docs. `scripts/syntaxCheck.js` is inside this bucket: it is a `MOVE` with a manual-review caveat about its hard-coded path strings |
+| `RENAME` (3) | `scripts/checkoutTests.js`, `scripts/checkoutControllerIntegrationTests.js`, `scripts/controllerE2E.js` |
+| `DELETE` (15) | 8 root artifacts (`.audit_diff.txt`, `.audit_payout_diff.txt`, `.build_out.txt`, `_eslint2.txt`, `_eslint3.txt`, `_eslint4.txt`, `_eslint_out.txt`, `.tmp_head_deposits.jsx`), 6 `backend/*.txt`, `backend/scripts/finalSummary.txt` |
+| `MANUAL REVIEW` (17 tracked) | 5 single files: `backend/routes/testEmailRoute.js`, `frontend/astryx-component-audit.txt`, `frontend/src/components/SearchBar.jsx`, `frontend/src/pages/customer/CustomerProfileDetails.jsx`, `frontend/src/assets/hero.png`; plus 11 `backend/public_uploads/products/images/*.jpg` and 1 `backend/public_uploads/products/videos/*.mp4` under tracking-policy review |
+| `UNTRACK` (2,944) | 2,941 `backend/node_modules/*`, `backend/.env`, `frontend/.env`, `backend/private_uploads/product-proofs/.../...jpg` |
+
+### Non-tracked rows excluded from the totals
+
+These table rows describe directories, policies, or not-yet-existing files. They are not added to any count above:
+
+| Row | Why excluded |
+|-----|--------------|
+| `backend/private_uploads/seller-kyc/6b02902f18dfecb2d70a0e8c/` | Empty directory on disk, not tracked |
+| `frontend/src/routes/` | Empty directory on disk, not tracked |
+| `backend/private_uploads/` (directory row) | Policy row; its one tracked file is counted under `UNTRACK` |
+| `backend/public_uploads/products/images/`, `.../videos/` (directory rows) | Location rows; their 12 tracked files are counted under `MANUAL REVIEW` |
+| `backend/.env.example`, `frontend/.env.example` | `CREATE`, not part of the tracked total |
 
 ### Reconciliation check
 
-| Bucket | Count | Note |
-|--------|-------|------|
-| Total tracked paths | 3,207 | Matches `REPOSITORY_AUDIT.md` section 1 |
-| `UNTRACK` | 2,944 | 2,941 `node_modules` + 2 `.env` + 1 private proof image |
-| `DELETE` | 15 | 8 root artifacts + 6 `backend/*.txt` + `finalSummary.txt` |
-| `MOVE` | 18 | 14 backend scripts + 2 banner images + 2 docs |
-| `RENAME` | 3 | 3 test scripts into `backend/tests/` |
-| `KEEP` | 227 | Remainder: 3,207 - 2,944 - 15 - 18 - 3 |
-| `CREATE` | 2 | New files, not part of the 3,207 tracked total |
-
-2,944 + 15 + 18 + 3 + 227 = 3,207. The four `docs/maintenance/*.md` documents are untracked working-tree files created by this audit and are excluded from the tracked total.
+| Bucket | Count |
+|--------|-------|
+| `KEEP` | 214 |
+| `UNTRACK` | 2,944 |
+| `MOVE` | 18 |
+| `RENAME` | 3 |
+| `DELETE` | 15 |
+| `MANUAL REVIEW` | 17 |
+| **Sum** | **3,211** |
+| Verified total tracked files | 3,211 (matches `REPOSITORY_AUDIT.md` section 1) |
+| Difference | 0 |
 
 ---
 

@@ -11,9 +11,9 @@ This document is descriptive only. No repository files were changed.
 
 | Metric | Count |
 |--------|-------|
-| Total tracked files (`git ls-files`) | 3,207 |
+| Total tracked files (`git ls-files`) | 3,211 |
 | Tracked files inside `node_modules` | 2,941 (all under `backend/node_modules/`) |
-| Tracked application / config / docs files | 266 |
+| Tracked application / config / docs files | 270 |
 | On-disk files in `backend/private_uploads/` | 1 tracked (`product-proofs/...jpg`); `seller-kyc/` folder exists, empty |
 | On-disk files in `backend/public_uploads/` | 12 tracked (11 images in `products/images/`, 1 video in `products/videos/`) |
 | Ignored paths reported by Git | 3: `frontend/build-verify.log`, `frontend/dist/`, `frontend/node_modules/` |
@@ -43,9 +43,9 @@ This document is descriptive only. No repository files were changed.
 | `frontend/src/context/` | 1 |
 | `frontend/src/assets/` | 9 |
 | `frontend/src/routes/` | 0 (empty folder on disk, not tracked) |
-| `docs/` | 2 |
+| `docs/` | 6 (2 design docs + 4 maintenance audit docs) |
 
-The 266 tracked non-dependency files include 8 repository-root artifacts, `README.md`, `.gitignore`, `backend/.env`, `frontend/.env`, both `package.json` and both `package-lock.json` files.
+The 270 tracked non-dependency files include 8 repository-root artifacts, `README.md`, `.gitignore`, `backend/.env`, `frontend/.env`, both `package.json` and both `package-lock.json` files, and the 4 audit documents under `docs/maintenance/`.
 
 ---
 
@@ -75,7 +75,7 @@ LUTech/
 │   ├── jobs/          (1 file)
 │   ├── middleware/    (10 files)
 │   ├── models/        (21 files)
-│   ├── routes/        (28 files)
+│   ├── routes/        (28 files, all 28 mounted in server.js)
 │   ├── scripts/       (16 .js files + finalSummary.txt)
 │   ├── services/      (16 files)
 │   ├── utils/         (1 file)
@@ -84,7 +84,8 @@ LUTech/
 │   └── node_modules/      (2,941 files tracked in Git)
 ├── docs/
 │   ├── LUTech - API Design Document.md
-│   └── LUTech - Database Design Document.md
+│   ├── LUTech - Database Design Document.md
+│   └── maintenance/       (4 audit documents)
 └── frontend/
     ├── .env                        (tracked)
     ├── .gitignore
@@ -120,7 +121,7 @@ Stack: Node.js (CommonJS, `"type": "commonjs"`), Express 5, Mongoose 9, MongoDB 
 2. forces DNS resolvers to 8.8.8.8 / 8.8.4.4;
 3. connects MongoDB via `./config/db`;
 4. starts the warranty reminder scheduler (`./jobs/warrantyReminderJob`);
-5. mounts 34 routers on `/api/...`;
+5. mounts 28 routers on `/api/...`;
 6. defines `/` and `/api/health`;
 7. registers a JSON 404 handler and a global error handler;
 8. listens on `process.env.PORT || 5000`;
