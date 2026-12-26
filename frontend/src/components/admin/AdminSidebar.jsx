@@ -51,6 +51,12 @@ function AdminSidebar({ open, onNavigate }) {
             permission: "process_payouts",
         },
         {
+            label: "Wallet Deposits",
+            path: "/admin/wallet-deposits",
+            icon: "⤓",
+            permission: "manage_wallet_deposits",
+        },
+        {
             label: "Platform Settings",
             path: "/admin/settings",
             icon: "⚙",
