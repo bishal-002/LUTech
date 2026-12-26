@@ -1379,7 +1379,9 @@ function CustomerWallet() {
                         </div>
                       )}
 
-                      {/* Receipt upload for the deposit just submitted */}
+                      {/* Receipt upload for the deposit just submitted.
+                          Only pending deposits accept a receipt. */}
+                      {depositConfirmation.deposit?.status === "pending" && (
                       <div className="mt-4 rounded-lg border border-green-200 bg-white p-4 text-[#20332B]">
                         <p className="text-xs font-bold uppercase tracking-wider text-[#68766F]">
                           Upload Transfer Receipt
@@ -1456,6 +1458,7 @@ function CustomerWallet() {
                             : "Upload Receipt"}
                         </button>
                       </div>
+                      )}
                     </div>
                   )}
 
@@ -1777,9 +1780,9 @@ function CustomerWallet() {
                           </div>
                         )}
 
-                        {/* Receipt upload for pending deposits */}
-                        {deposit.status === "pending" && (
-                          <div className="mt-4 rounded-lg border border-[#E5E9E5] bg-white p-4">
+                        {/* Receipt summary for every deposit. Upload
+                            controls are limited to pending deposits. */}
+                        <div className="mt-4 rounded-lg border border-[#E5E9E5] bg-white p-4">
                             <div className="flex flex-wrap items-start justify-between gap-2">
                               <p className="text-xs font-bold uppercase tracking-wider text-[#68766F]">
                                 Transfer Receipt
@@ -1815,11 +1818,14 @@ function CustomerWallet() {
                               </p>
                             ) : (
                               <p className="mt-2 text-[11px] leading-5 text-[#68766F]">
-                                Attach the bank transfer receipt so an
-                                administrator can verify this deposit.
+                                {deposit.status === "pending"
+                                  ? "Attach the bank transfer receipt so an administrator can verify this deposit."
+                                  : "No receipt was attached to this deposit."}
                               </p>
                             )}
 
+                            {deposit.status === "pending" && (
+                              <>
                             <div className="mt-3">
                               <label
                                 htmlFor={`history-receipt-${deposit._id}`}
@@ -1907,8 +1913,9 @@ function CustomerWallet() {
                                   ? "Replace Receipt"
                                   : "Upload Receipt"}
                             </button>
+                              </>
+                            )}
                           </div>
-                        )}
                       </li>
                     ))}
                   </ul>
