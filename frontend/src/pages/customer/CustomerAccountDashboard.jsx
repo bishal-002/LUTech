@@ -7,6 +7,7 @@ import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 import Loader from "../../components/Loader";
 import { getCustomerProfile } from "../../services/userService";
+import { getCustomerWallet } from "../../services/walletService";
 
 const API_URL = "http://localhost:5000/api/orders";
 
@@ -99,6 +100,40 @@ function CustomerAccountDashboard() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [walletBalance, setWalletBalance] = useState(null);
+  const [walletLoading, setWalletLoading] = useState(true);
+  const [walletError, setWalletError] = useState("");
+
+  // Loaded independently from the profile and orders so a wallet
+  // failure never blocks the rest of the dashboard.
+  const loadWalletBalance = useCallback(async () => {
+    setWalletLoading(true);
+    setWalletError("");
+    setWalletBalance(null);
+
+    try {
+      const walletResponse = await getCustomerWallet();
+      const wallet = walletResponse?.wallet || null;
+      const balance = wallet ? Number(wallet.balance) : NaN;
+
+      if (!wallet || wallet.balance === null || wallet.balance === undefined) {
+        setWalletError("Wallet balance is unavailable right now.");
+        return;
+      }
+
+      if (!Number.isFinite(balance)) {
+        setWalletError("Wallet balance is unavailable right now.");
+        return;
+      }
+
+      setWalletBalance(balance);
+    } catch {
+      setWalletBalance(null);
+      setWalletError("Wallet balance is unavailable right now.");
+    } finally {
+      setWalletLoading(false);
+    }
+  }, []);
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -111,6 +146,9 @@ function CustomerAccountDashboard() {
         navigate("/login", { replace: true });
         return;
       }
+
+      // Fire and forget: wallet state is tracked separately.
+      loadWalletBalance();
 
       const [profileResponse, ordersResponse] = await Promise.all([
         getCustomerProfile(),
@@ -139,7 +177,7 @@ function CustomerAccountDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [navigate]);
+  }, [loadWalletBalance, navigate]);
 
   useEffect(() => {
     loadDashboard();
@@ -295,6 +333,66 @@ function CustomerAccountDashboard() {
           </div>
         </section>
 
+        {/* Wallet balance */}
+        <section
+          aria-labelledby="account-wallet-heading"
+          className="mb-8 flex flex-col justify-between gap-5 rounded-2xl border border-[#E5E9E5] bg-white p-5 sm:flex-row sm:items-center sm:p-6"
+        >
+          <div className="min-w-0">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#89958D]">
+              LUTech Wallet
+            </p>
+
+            <h2
+              id="account-wallet-heading"
+              className="mt-1 text-sm font-bold text-[#20332B]"
+            >
+              Available Balance
+            </h2>
+
+            {walletLoading ? (
+              <p
+                role="status"
+                className="mt-3 text-2xl font-extrabold text-[#89958D]"
+              >
+                Loading balance...
+              </p>
+            ) : walletError ? (
+              <div role="alert" className="mt-3">
+                <p className="text-base font-bold text-amber-800">
+                  Balance unavailable
+                </p>
+                <p className="mt-1 text-xs leading-5 text-[#68766F]">
+                  {walletError} Open your wallet to try again.
+                </p>
+                <button
+                  type="button"
+                  onClick={loadWalletBalance}
+                  className="mt-3 rounded-lg border border-[#C7D5CA] px-4 py-2 text-xs font-bold text-[#1A2E26] transition hover:bg-[#E5EDE7] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B9533B]"
+                >
+                  Retry Balance
+                </button>
+              </div>
+            ) : (
+              <>
+                <p className="mt-3 break-words text-3xl font-extrabold tabular-nums text-[#1A2E26]">
+                  {formatPrice(walletBalance)}
+                </p>
+                <p className="mt-1 text-xs text-[#89958D]">
+                  BDT · Available for wallet payments on LUTech.
+                </p>
+              </>
+            )}
+          </div>
+
+          <Link
+            to="/account/wallet"
+            className="inline-flex w-fit shrink-0 items-center justify-center rounded-lg bg-[#1A2E26] px-5 py-3 text-sm font-bold text-white no-underline transition hover:bg-[#294438] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B9533B]"
+          >
+            Open Wallet →
+          </Link>
+        </section>
+
         {/* Statistics */}
         <section className="mb-9">
           <div className="mb-4">
@@ -349,6 +447,13 @@ function CustomerAccountDashboard() {
           </div>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <QuickLink
+              title="My Wallet"
+              description="Check your balance, deposits and wallet transactions."
+              href="/account/wallet"
+              icon="◈"
+            />
+
             <QuickLink
               title="My Orders"
               description="View order history and delivery progress."

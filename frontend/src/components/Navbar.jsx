@@ -12,6 +12,7 @@ const marketplaceLinks = [
 
 const accountLinks = [
   { label: "Account overview", to: "/account" },
+  { label: "Wallet", to: "/account/wallet" },
   { label: "Profile", to: "/account/profile" },
   { label: "My orders", to: "/my-orders" },
   { label: "Wishlist", to: "/wishlist" },
