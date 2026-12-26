@@ -448,13 +448,6 @@ function CustomerAccountDashboard() {
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             <QuickLink
-              title="My Wallet"
-              description="Check your balance, deposits and wallet transactions."
-              href="/account/wallet"
-              icon="◈"
-            />
-
-            <QuickLink
               title="My Orders"
               description="View order history and delivery progress."
               href="/account/orders"
