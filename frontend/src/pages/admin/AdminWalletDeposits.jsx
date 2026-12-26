@@ -691,59 +691,6 @@ function AdminWalletDepositsContent() {
     setDecisionError("");
   }, []);
 
-  const submitDecision = useCallback(async () => {
-    if (!decision || decisionRef.current) return;
-    if (!canManageDeposits) return;
-
-    const { mode, deposit } = decision;
-    const isApprove = mode === "approve";
-    const note = decisionNote.trim();
-
-    if (!isApprove && !note) {
-      setDecisionError("Provide a reason for rejecting the deposit.");
-      return;
-    }
-
-    if (deposit?.status !== "pending") {
-      setDecisionError(
-        "This deposit is no longer pending. Refresh the queue to continue."
-      );
-      return;
-    }
-
-    decisionRef.current = true;
-
-    setDecisionSubmitting(true);
-    setDecisionError("");
-    setNotice("");
-
-    try {
-      const response = isApprove
-        ? await approveDeposit(deposit._id, note)
-        : await rejectDeposit(deposit._id, note);
-
-      decisionRef.current = false;
-
-      setDecision(null);
-      setDecisionNote("");
-      setNotice(
-        response?.message ||
-          (isApprove
-            ? "Deposit approved and wallet credited."
-            : "Deposit rejected.")
-      );
-
-      await loadDeposits();
-    } catch (err) {
-      decisionRef.current = false;
-
-      // Keep the dialog and the typed note so the admin can retry.
-      setDecisionError(getErrorMessage(err));
-    } finally {
-      setDecisionSubmitting(false);
-    }
-  }, [decision, decisionNote, canManageDeposits, loadDeposits]);
-
   const loadDeposits = useCallback(async () => {
     if (!canManageDeposits) {
       setLoading(false);
