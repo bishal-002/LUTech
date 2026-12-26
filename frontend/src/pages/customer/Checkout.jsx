@@ -1347,13 +1347,17 @@ function Checkout() {
                 </section>
 
                 {/* ==================================================
-                    COD PAYMENT
+                    PAYMENT METHOD
                 ================================================== */}
 
                 <section className="rounded-2xl border border-[#E5E9E5] bg-white p-5 sm:p-7">
                   <h2 className="text-lg font-extrabold text-[#20332B]">
                     Payment Method
                   </h2>
+
+                  <p className="mt-1 text-sm text-[#68766F]">
+                    Choose how you want to pay for this order.
+                  </p>
 
                   {/* COD RESTRICTION RESPONSE */}
 
@@ -1387,57 +1391,127 @@ function Checkout() {
                     </div>
                   )}
 
-                  {/* COD OPTION */}
+                  {/* PAYMENT OPTIONS */}
 
-                  <div className="mt-4 flex items-center gap-4 rounded-xl border border-[#C7D5CA] bg-[#F4F6F4] p-4">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#1A2E26]">
-                      <span className="text-xl">৳</span>
-                    </div>
+                  <div
+                    role="radiogroup"
+                    aria-label="Payment method"
+                    className="mt-5 space-y-3"
+                  >
+                    {PAYMENT_METHODS.map((method) => {
+                      const isWallet = method.value === "WALLET";
+                      const selected = paymentMethod === method.value;
+                      const disabled =
+                        submitting || (isWallet && !walletCoversTotal);
 
-                    <div>
-                      <p className="text-sm font-bold text-[#20332B]">
-                        Cash on Delivery
-                      </p>
+                      return (
+                        <div
+                          key={method.value}
+                          className={`rounded-xl border p-4 transition ${
+                            selected
+                              ? "border-[#1A2E26] bg-[#F1F6F1] ring-2 ring-[#1A2E26]/10"
+                              : "border-[#C7D5CA] bg-white"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            aria-disabled={disabled}
+                            disabled={disabled}
+                            onClick={() =>
+                              selectPaymentMethod(method.value)
+                            }
+                            className="flex w-full items-center gap-4 text-left disabled:cursor-not-allowed disabled:opacity-70"
+                          >
+                            <span
+                              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl ${
+                                selected
+                                  ? "bg-white text-[#1A2E26]"
+                                  : "bg-[#F4F6F4] text-[#1A2E26]"
+                              }`}
+                            >
+                              {isWallet ? "◈" : "৳"}
+                            </span>
 
-                      <p className="mt-1 text-xs text-[#68766F]">
-                        Pay in cash when your order is delivered.
-                      </p>
-                    </div>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-sm font-bold text-[#20332B]">
+                                {method.label}
+                              </span>
 
-                    <span className="ml-auto rounded-full bg-[#DDEBE0] px-3 py-1 text-[10px] font-bold text-[#1A2E26]">
-                      Selected
-                    </span>
+                              <span className="mt-1 block text-xs text-[#68766F]">
+                                {method.description}
+                              </span>
+
+                              {isWallet && (
+                                <span className="mt-2 block text-xs font-semibold text-[#20332B]">
+                                  {walletLoaded
+                                    ? `Available balance: ${formatPrice(
+                                        walletBalance
+                                      )}`
+                                    : walletError ||
+                                      "Wallet balance unavailable."}
+                                </span>
+                              )}
+                            </span>
+
+                            <span
+                              className={`ml-auto flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                                selected
+                                  ? "border-[#1A2E26] bg-[#1A2E26] ring-2 ring-white"
+                                  : "border-[#B8C4BB]"
+                              }`}
+                            />
+                          </button>
+
+                          {isWallet && walletLoaded && !walletCoversTotal && (
+                            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
+                              Your wallet balance of{" "}
+                              {formatPrice(walletBalance)} is not enough to
+                              pay the payable amount of{" "}
+                              {formatPrice(payableAmount)}. You are short by{" "}
+                              {formatPrice(walletShortfall)}. Add funds to
+                              your wallet or choose Cash on Delivery.
+                            </p>
+                          )}
+
+                          {method.value === "COD" && (
+                            <div className="mt-4 space-y-3 border-t border-[#E5E9E5] pt-4">
+                              {Number(
+                                customerMetrics.refusedCodOrders || 0
+                              ) > 0 && (
+                                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                                  <p className="text-sm font-bold text-amber-900">
+                                    Cash on Delivery account notice
+                                  </p>
+
+                                  <p className="mt-1 text-xs leading-5 text-amber-800">
+                                    Your account has{" "}
+                                    {Number(
+                                      customerMetrics.refusedCodOrders
+                                    )}{" "}
+                                    recorded refused COD order(s). LUTech
+                                    checks your COD eligibility against the
+                                    current platform rules when you place an
+                                    order.
+                                  </p>
+                                </div>
+                              )}
+
+                              <p className="text-xs leading-5 text-[#89958D]">
+                                COD availability is subject to the platform's
+                                order-value and refused-order limits. Your COD
+                                eligibility is checked against the latest
+                                platform settings when you confirm your order.
+                                The server performs the final eligibility
+                                check.
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-
-                  {/* REFUSED COD ACCOUNT NOTICE */}
-
-                  {Number(
-                    customerMetrics.refusedCodOrders || 0
-                  ) > 0 && (
-                    <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
-                      <p className="text-sm font-bold text-amber-900">
-                        Cash on Delivery account notice
-                      </p>
-
-                      <p className="mt-1 text-xs leading-5 text-amber-800">
-                        Your account has{" "}
-                        {Number(
-                          customerMetrics.refusedCodOrders
-                        )}{" "}
-                        recorded refused COD order(s). LUTech checks
-                        your COD eligibility against the current
-                        platform rules when you place an order.
-                      </p>
-                    </div>
-                  )}
-
-                  <p className="mt-3 text-xs leading-5 text-[#89958D]">
-                    COD availability is subject to the platform's
-                    order-value and refused-order limits. Your COD
-                    eligibility is checked against the latest platform
-                    settings when you confirm your order. The server
-                    performs the final eligibility check.
-                  </p>
                 </section>
 
                 {/* ==================================================
@@ -1576,8 +1650,18 @@ function Checkout() {
                     </p>
 
                     <p className="mt-1 text-sm text-[#68766F]">
-                      Cash on Delivery
+                      {paymentMethod === "WALLET"
+                        ? "LUTech Wallet"
+                        : "Cash on Delivery"}
                     </p>
+
+                    {paymentMethod === "WALLET" && walletLoaded && (
+                      <p className="mt-1 text-xs leading-5 text-[#89958D]">
+                        {formatPrice(walletBalance)} available.{" "}
+                        {formatPrice(payableAmount)} will be deducted from
+                        your wallet by the server when the order is placed.
+                      </p>
+                    )}
                   </div>
 
                   {/* PLACE ORDER */}
@@ -1595,6 +1679,8 @@ function Checkout() {
                         <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
                         Placing Order...
                       </>
+                    ) : paymentMethod === "WALLET" ? (
+                      "Pay with LUTech Wallet"
                     ) : (
                       "Confirm Cash on Delivery Order"
                     )}
