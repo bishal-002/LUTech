@@ -14,6 +14,7 @@ Companion to `REPOSITORY_AUDIT.md`. This is a target-state design only; no files
 6. Shared frontend components move only after verified usage. Verified-imported components keep their current location; unverified ones are left in place and flagged.
 7. `package.json` and both lockfiles are kept as-is.
 8. Every move below is a whole-layer batch, because the codebase uses only relative `require()`/`import` paths with no aliases.
+9. `backend/controllers/`, `backend/routes/`, and `backend/middleware/` stay **flat**. No domain subfolders are introduced during this restructuring. Existing filenames and relative import relationships are preserved.
 
 ---
 
@@ -22,7 +23,6 @@ Companion to `REPOSITORY_AUDIT.md`. This is a target-state design only; no files
 ```
 LUTech/
 ├── .gitignore                  active rules (repo-wide)
-├── .env.example                documented variable names, no values
 ├── README.md                   rewritten in UTF-8
 ├── backend/
 ├── frontend/
@@ -32,7 +32,7 @@ LUTech/
     └── maintenance/
 ```
 
-Only three top-level folders remain. Root-level diagnostic files are removed; there is no need for a root `scripts/` folder because backend tooling already lives under `backend/scripts/`.
+Only three top-level folders remain. Root-level diagnostic files are removed; there is no need for a root `scripts/` folder because backend tooling already lives under `backend/scripts/`. Environment templates live next to each app (`backend/.env.example`, `frontend/.env.example`), not at the repository root, because each app loads its own `.env`.
 
 ---
 
@@ -51,48 +51,13 @@ backend/
 │   ├── db.js                    MongoDB connection
 │   └── adminPermissions.js      default admin permission set
 │
-├── controllers/                 33 files, names unchanged
-│   ├── admin/                   adminController, adminPayoutController,
-│   │                            adminProfileController, adminSecurityController
-│   ├── auth/                    authController, userController,
-│   │                            customerController
-│   ├── catalog/                 catalogController, deviceController,
-│   │                            sellerCatalogController
-│   ├── orders/                  orderController, checkoutController,
-│   │                            refundController
-│   ├── payments/                walletController, walletReceiptController,
-│   │                            payoutController
-│   ├── disputes/                disputeController
-│   ├── products/                productController, productCreationController,
-│   │                            productModerationController, productProofController,
-│   │                            productUploadController, productCompatibilityController
-│   ├── reviews/                 reviewController, reviewModerationController
-│   ├── sellers/                 sellerApprovalController, sellerKycController,
-│   │                            sellerKycAdminController, sellerRecoveryController,
-│   │                            sellerTierController
-│   └── platform/                auditLogController, platformSettingsController
+├── controllers/                 33 files, flat, names unchanged
 │
-├── middleware/                  10 files, names unchanged
-│   ├── auth/                    authMiddleware, customerOnly,
-│   │                            adminPermissionMiddleware, validateAdminTargetEmail,
-│   │                            adminLoginAlertMiddleware
-│   └── uploads/                 productUploadMiddleware, sellerKycUploadMiddleware,
-│                                walletReceiptUploadMiddleware
+├── middleware/                  10 files, flat, names unchanged
 │
 ├── models/                      21 Mongoose schemas, names unchanged
 │
-├── routes/                      28 route modules, names unchanged
-│   ├── admin/                   adminRoutes, adminProfileRoutes, adminSecurityRoutes,
-│   │                            adminPayoutRoutes, adminDisputeRoutes, adminRefundRoutes,
-│   │                            adminReviewRoutes, adminWalletRoutes,
-│   │                            productModerationRoutes, auditLogRoutes,
-│   │                            platformSettingsRoutes
-│   ├── seller/                  sellerRoutes, sellerProfileRoutes, sellerKycRoutes,
-│   │                            sellerDisputeRoutes, sellerRecoveryRoutes,
-│   │                            sellerReviewRoutes, payoutRoutes
-│   └── customer/                userRoutes, productRoutes, cartRoutes, catalogRoutes,
-│                                reviewRoutes, orderRoutes, customerOrderRoutes,
-│                                disputeRoutes, walletRoutes
+├── routes/                      28 route modules, flat, names unchanged
 │
 ├── services/                    16 files, names unchanged
 │
@@ -129,7 +94,8 @@ backend/
 ### Notes on the backend layout
 
 - `config/`, `models/`, `services/`, `jobs/`, `utils/` stay at the `backend/` root. This keeps `server.js` requires short (`./config/db`, `./jobs/warrantyReminderJob`) and avoids a second nested `src/` layer that would change every relative path without adding clarity at this project size.
-- `controllers/`, `routes/`, and `middleware/` are grouped by domain because they are the largest folders (33, 28, 10 files). Sub-folding them mirrors the role-based feature boundaries the app already uses.
+- `controllers/`, `routes/`, and `middleware/` stay flat. Every route module requires `../controllers/...` and `../middleware/...`; controllers use sibling imports such as `orderController` -> `./checkoutController`. Moving files into domain subfolders would change the depth of every one of those requires and break the sibling pair. Filenames are already prefixed by domain (`admin*`, `seller*`, `wallet*`, `product*`), so the flat listing stays readable at 33 / 28 / 10 files.
+- Domain grouping remains visible through naming and through the route mount prefixes in `server.js` (`/api/admin/*`, `/api/seller/*`, customer-facing `/api/*`). No folder restructuring is needed to express it.
 - Upload directories are deliberately untouched. Their locations are computed with `path.join(__dirname, "..", ...)`, so moving them requires coordinated code edits and a data migration of existing files. Relocation is a separate phase.
 - `testConnection.js` moves out of `backend/` root into `scripts/diagnostics/` so the backend root contains only the entry point, manifests, and layer folders.
 
@@ -222,15 +188,15 @@ Both existing docs are outdated: the API doc describes products/users/cart only,
 |----------|-----------|
 | Keep `backend/server.js` as the entry point, no rename | `package.json` scripts reference it directly. A rename buys nothing and breaks the documented startup command. `module.exports = app` already exists if a future `src/app.js` split is wanted. |
 | No `backend/src/` wrapper | Adding one layer would rewrite ~110 relative `require()` paths across controllers, routes, services, models, scripts, and `server.js`. The folders are already layered by concern; a wrapper adds indentation, not clarity. |
-| Domain subfolders only in `controllers/`, `routes/`, `middleware/` | These hold 33, 28, and 10 files respectively. `models/` (21), `services/` (16), `config/` (2), `utils/` (1) are small enough that subfolders would be noise. |
+| Keep `controllers/`, `routes/`, and `middleware/` flat | They hold 33, 28, and 10 files. Route modules require controllers and middleware at fixed relative depth; controllers contain sibling imports (`./checkoutController`). Subfoldering would break both. Domain prefixes in filenames plus the `/api/admin`, `/api/seller`, `/api/*` mount split already convey grouping. |
 | Split `scripts/` into `bootstrap/`, `migrations/`, `diagnostics/` | Bootstrap seeds data, migrations change schema, diagnostics are read-only probes. Mixing them makes it easy to run a destructive script by mistake. |
 | Create `backend/tests/` | Three executable test scripts sit in `scripts/` with no `npm test` wiring. Giving tests their own tree makes the missing runner visible instead of hidden. |
 | Leave upload directories alone | Roots are resolved from `__dirname` with env overrides. Moving them requires code edits plus relocating existing files. Doing it as a separate, mapped phase is safer. |
 | Do not introduce `components/common/` | All target components are already verified as imported from their current paths. Moving them means rewriting dozens of working import statements for cosmetic gain. |
 | Keep `context/` singular | Same reasoning: rename cost exceeds benefit. |
-| Group frontend pages by role | Already the case and it matches backend route grouping. Consistency is the win. |
+| Group frontend pages by role | Already the case and it mirrors the backend's `/api/admin`, `/api/seller`, and customer-facing route split. Consistency is the win. |
 | Keep both lockfiles | They make installs reproducible, which matters more once `node_modules` is untracked. |
-| Add `.env.example` files | Documents required variable names without exposing values. Essential once `.env` files are untracked. |
+| Create `.env.example` files (`CREATE`) | Documents required variable names without exposing values. Essential once `.env` files are untracked. |
 | Delete root diagnostic files | Eight throwaway artifacts (diffs, lint output, a stale component copy) at repository root. None are imported by anything. |
 
 ---
@@ -242,5 +208,6 @@ Both existing docs are outdated: the API doc describes products/users/cart only,
 - No frontend route path.
 - No dependency list, script command, or build configuration.
 - No storage directory location.
+- No backend directory subfoldering: `controllers/`, `routes/`, and `middleware/` keep their current files at their current depth.
 
 The reorganization is a folder and file-location change only. Any step that would alter runtime behavior is out of scope for this phase.
