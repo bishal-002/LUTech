@@ -29,23 +29,24 @@ Both files are tracked by Git. Any current or former collaborator with access to
 
 ## 3. Sensitive environment variable names
 
-These names are referenced by application code and must have strong, rotated values. Names are listed in groups by usage.
+Environment variable names referenced by application code, grouped by usage. Connection and signing credentials on the rotation list in section 7 must be rotated after untracking; encryption keys listed separately in section 10 are not part of ordinary cleanup.
 
-| Group | Variable names |
-|-------|----------------|
-| MongoDB | `MONGO_URI` |
-| JWT / sessions | `JWT_SECRET` |
-| Email (Nodemailer) | `EMAIL_USER`, `EMAIL_PASS` |
-| Email testing | `EMAIL_TEST_RECIPIENT` |
-| Admin bootstrap | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_PASSWORD_MAX_AGE_DAYS`, `ADMIN_2FA_ENCRYPTION_KEY` |
-| Admin allow-list | `ADMIN_ALLOWED_EMAIL_DOMAINS` |
-| CORS / URLs | `CLIENT_URL`, `PUBLIC_API_URL` |
-| Twilio SMS | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`, `TWILIO_MESSAGING_SERVICE_SID` |
-| Wallet encryption | `WALLET_ENCRYPTION_KEY` |
-| Payout encryption | `PAYOUT_ENCRYPTION_KEY` |
-| Storage roots | `PRODUCT_PUBLIC_STORAGE_DIR`, `PRODUCT_PRIVATE_STORAGE_DIR`, `KYC_PRIVATE_STORAGE_DIR`, `WALLET_RECEIPT_STORAGE_DIR` |
-| Server | `PORT` |
-| Frontend | `VITE_API_URL` |
+| Group | Variable names | Rotation? |
+|-------|----------------|-----------|
+| MongoDB | `MONGO_URI` | Yes (section 7) |
+| JWT / sessions | `JWT_SECRET` | Yes (section 7) |
+| Email (Nodemailer) | `EMAIL_USER`, `EMAIL_PASS` | Yes (section 7) |
+| Email testing | `EMAIL_TEST_RECIPIENT` | Review (no rotation needed) |
+| Admin bootstrap | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_PASSWORD_MAX_AGE_DAYS` | `ADMIN_PASSWORD` where applicable (section 7) |
+| Admin allow-list | `ADMIN_ALLOWED_EMAIL_DOMAINS` | Review (no rotation needed) |
+| CORS / URLs | `CLIENT_URL`, `PUBLIC_API_URL` | Review (no rotation needed) |
+| Twilio SMS | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`, `TWILIO_MESSAGING_SERVICE_SID` | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (section 7) |
+| Admin 2FA encryption key | `ADMIN_2FA_ENCRYPTION_KEY` | **No** (section 10) |
+| Wallet encryption key | `WALLET_ENCRYPTION_KEY` | **No** (section 10) |
+| Payout encryption key | `PAYOUT_ENCRYPTION_KEY` | **No** (section 10) |
+| Storage roots | `PRODUCT_PUBLIC_STORAGE_DIR`, `PRODUCT_PRIVATE_STORAGE_DIR`, `KYC_PRIVATE_STORAGE_DIR`, `WALLET_RECEIPT_STORAGE_DIR` | Review (no rotation needed) |
+| Server | `PORT` | Review (no rotation needed) |
+| Frontend | `VITE_API_URL` | Review (no rotation needed) |
 
 **Where the values are read in code** (file-level, no values): `config/db.js` (`MONGO_URI`); `controllers/authController.js` and `userController.js` (`JWT_SECRET`, `EMAIL_USER`, `EMAIL_PASS`); `controllers/walletController.js` (`WALLET_ENCRYPTION_KEY`, validated as 64 hex chars); `services/payoutEncryptionService.js` (`PAYOUT_ENCRYPTION_KEY`); `services/adminSecurityService.js` and `utils/sendEmail.js` (`EMAIL_USER`, `EMAIL_PASS`); `services/smsService.js` (Twilio variables); `services/productStorageService.js`, `services/sellerKycStorageService.js`, `services/walletReceiptStorageService.js` (storage roots); `services/adminPolicyService.js` (`ADMIN_ALLOWED_EMAIL_DOMAINS`); `scripts/createAdmin.js` and `scripts/bootstrapSuperAdmin.js` (admin bootstrap variables); `frontend/src/api/axiosClient.js` (`VITE_API_URL`).
 
@@ -138,22 +139,23 @@ Notes:
 
 ## 7. Required credential rotation
 
-Untracking `.env` hides the secrets from future clones, but the committed history still contains the old values. All of the following must be rotated/revoked after untracking:
+Untracking `.env` hides the secrets from future clones, but the committed history still contains the old values. The credentials below are **connection or signing credentials**. They are validated/used as secrets at runtime on every request or send, and there is no stored encrypted payload tied to their value, so rotating them breaks nothing persistent beyond foreground sessions. All of these must be rotated/revoked after untracking:
 
 1. MongoDB credentials or connection string (refers to a real `MONGO_URI`). If the Atlas URI embeds a database password, regenerate it.
 2. `JWT_SECRET`. Replace and consider issuing new tokens; existing sessions signed with the old secret will stop validating once the app swaps to the new one.
 3. Email credentials (`EMAIL_USER`, `EMAIL_PASS`). For Gmail account credentials, revoke the app password and create a new one.
-4. `TWILIO_AUTH_TOKEN` and `TWILIO_ACCOUNT_SID`. Rotate in the Twilio console.
-5. Admin bootstrap credentials (`ADMIN_PASSWORD`, `ADMIN_2FA_ENCRYPTION_KEY`), and the admin allow-list domains should be reviewed.
-6. `WALLET_ENCRYPTION_KEY`.
-7. `PAYOUT_ENCRYPTION_KEY`.
+4. Twilio credentials: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and review `TWILIO_PHONE_NUMBER` / `TWILIO_MESSAGING_SERVICE_SID`. Rotate in the Twilio console.
+5. Admin bootstrap password (`ADMIN_PASSWORD`) where applicable, and review the admin allow-list domains.
+
+`ADMIN_2FA_ENCRYPTION_KEY`, `WALLET_ENCRYPTION_KEY`, and `PAYOUT_ENCRYPTION_KEY` are **encryption keys, not ordinary credentials**. They are intentionally **not** on the rotation list above and must **not** be rotated as part of this cleanup. See section 10. Changing any of them makes previously encrypted records unreadable without a separate migration.
 
 **Ordered procedure (recommended)**
 
-1. Untrack `.env` and `node_modules` and uploads (index-only), per section 9.
-2. Rotate secrets upstream (Mongo, Twilio, email) on the provider side.
-3. Update local `.env` to new values and confirm the app still runs end-to-end.
-4. Only then rewrite Git history if the team decides that is acceptable (section 8). History rewrite is destructive and requires coordinated force-push.
+1. Untrack `.env`, `node_modules`, and uploads (index-only), per section 9.
+2. Rotate the ordinary credentials listed above on their provider side (Mongo, Twilio, email, admin bootstrap).
+3. Update local `.env` with the new ordinary credential values and confirm the app still runs end-to-end.
+4. Leave all encryption keys (`ADMIN_2FA_ENCRYPTION_KEY`, `WALLET_ENCRYPTION_KEY`, `PAYOUT_ENCRYPTION_KEY`) unchanged during this step so existing encrypted records remain decryptable.
+5. Only then rewrite Git history if the team decides that is acceptable (section 8). History rewrite is destructive and requires coordinated force-push.
 
 ---
 
@@ -235,32 +237,35 @@ Order matters. Steps marked `(index)` do not touch working-tree files.
 11. Commit the changes. Do not commit node_modules, `.env`, or uploads; do not force-push unless the history decision in section 8 has been made.
 
 **Dangerous combination to avoid:** running `git rm` or any cleanup with `-f` against the upload directories before confirming no database record references a moved path. Product and wallet documents reference stored filenames; in the default layout those paths do not change when only the index is touched.
-
----
-
 ## 10. Encryption-key rotation considerations
 
-The backend stores encrypted sensitive values for wallet payout details and disputed refund destinations.
+The backend uses three separate encryption keys for distinct data stores. Each key is used to encrypt records in the database; changing any key without re-encrypting the affected records makes those records unreadable.
 
-- **Payout details:** `services/payoutEncryptionService.js` reads `PAYOUT_ENCRYPTION_KEY`.
-- **Wallet bank accounts / payouts:** `controllers/walletController.js` reads `WALLET_ENCRYPTION_KEY` and validates it as exactly 64 hex characters.
+### Keys and their purposes
 
-If either key is rotated, previously encrypted records **cannot be decrypted with the new key**. There is no documented rewrap/migration in the repository. Consequences:
+| Key | Used for | Code location | Format |
+|-----|----------|---------------|--------|
+| `PAYOUT_ENCRYPTION_KEY` | Encrypted payout details and refund destinations | `services/payoutEncryptionService.js` | Not validated (format unspecified) |
+| `WALLET_ENCRYPTION_KEY` | Encrypted wallet bank account details | `controllers/walletController.js` | Validated as exactly 64 hex characters |
+| `ADMIN_2FA_ENCRYPTION_KEY` | Encrypted admin 2FA authenticator secrets | `services/adminSecurityService.js` | Decoded to exactly 32 bytes |
 
-- Payout details saved under the old key become unreadable by the process using the new key.
-- Refund destinations are decrypted with `services/payoutEncryptionService.js`; a key change without re-encryption breaks those reads.
-- Admin 2FA secrets (`ADMIN_2FA_ENCRYPTION_KEY` in admin security configuration) are a separate store; rotating it requires re-enrolling admin authenticator secrets.
+### Risk of rotation
 
-Safe rotation procedure (to plan before rotating):
+If any of these keys is rotated, previously encrypted records **cannot be decrypted with the new key**. There is no rewrap/migration utility in the repository. Consequences:
 
-1. Audit live documents: which records hold `payout` details or encrypted refund destinations, and how many.
-2. Back up the affected collections.
-3. Choose a cutover: either batch-decrypt-and-re-encrypt all records with the new key, or rotate only after emptying/validating the affected records. There is no migration helper in the repository today.
-4. Rotate the key in `.env` only after decryption of all needed records with the old key is complete.
-5. Verify a payout-details read and a refund-destination read against re-encrypted records.
-6. Because there is no rewrap utility, plan a one-off data fix rather than assuming the key change is transparent.
+- **Payout/refund records** saved under the old `PAYOUT_ENCRYPTION_KEY` become unreadable by the process using the new key. Admins will not be able to view or process payouts.
+- **Wallet bank account details** saved under the old `WALLET_ENCRYPTION_KEY` become unreadable. Customers will not be able to see their saved payout accounts.
+- **Admin 2FA secrets** saved under the old `ADMIN_2FA_ENCRYPTION_KEY` become unreadable. Admins will lose access to their authenticator apps and may be locked out.
 
-This is the highest-risk operational item in the repository and should be treated as a separate migration with its own verification.
+### Requirement for any future encryption-key change
+
+Do **not** change any encryption key as part of ordinary security cleanup. The following are required **before** changing a key:
+
+1. **Verified backup:** a complete, verified backup of the affected collections (`payout`, `refund`, wallet documents, `adminProfile`). Test the backup by restoring it and confirming reads work.
+2. **Tested re-encryption procedure:** a migration script that decrypts all affected records with the old key and re-encrypts them with the new key. The script must be tested against the backup first.
+3. **Rollback plan:** the ability to restore the old key and revert the database if the new key causes issues.
+
+Without all three, a key change risks permanent data loss or account lockout. If a key was already committed to version control and must be rotated, treat this as a separate migration with its own verification and sign-off, not part of the credential cleanup described in section 7.
 
 ---
 

@@ -10,9 +10,11 @@ Companion to `PROPOSED_PROJECT_STRUCTURE.md`. Every action was decided after che
 | `MOVE` | Relocate to the stated destination; importers must be updated in the same commit. |
 | `RENAME` | Move and/or rename; references must be updated. |
 | `DELETE` | Remove from the repository. Only used where references were verified absent. |
+| `UNTRACK` | Remove from the Git index only. The file stays on disk and in the working tree. |
+| `CREATE` | Add a new file that does not exist in the repository yet. |
 | `MANUAL REVIEW` | Uncertain. No action until a human confirms. |
 
-**Untracking vs deleting.** Files marked `UNTRACK` in the Action column stay on disk and in the working tree; they are removed from the Git index only. This is distinct from `DELETE`, which removes the file.
+**Untracking vs deleting.** Files marked `UNTRACK` stay on disk and in the working tree; they are removed from the Git index only. This is distinct from `DELETE`, which removes the file. `UNTRACK` is never a substitute for `DELETE`.
 
 ---
 
@@ -41,7 +43,7 @@ Companion to `PROPOSED_PROJECT_STRUCTURE.md`. Every action was decided after che
 | `backend/package.json` | `backend/package.json` | `KEEP` | Dependency and script manifest | `"main": "index.js"` references a file that does not exist. Unused by scripts; fix in a separate manifest change, not here |
 | `backend/package-lock.json` | `backend/package-lock.json` | `KEEP` | Locks the dependency tree; important once `node_modules` is untracked | None |
 | `backend/.env` | (unchanged path) | `UNTRACK` + `KEEP` locally | Holds live configuration including secrets | Must not be in the index. Provide `backend/.env.example` with names only |
-| (new file) | `backend/.env.example` | `MANUAL REVIEW` (new file, not a move) | Documents required variable names without values | Must contain names only, never values |
+| `.env.example` (does not exist yet) | `backend/.env.example` | `CREATE` | Documents required backend variable names without values | Must contain names only, never values. Backend example covers the 20 names in `SECURITY_AND_GIT_HYGIENE.md` section 3 plus the four admin bootstrap names read by scripts |
 | `backend/config/db.js` | `backend/config/db.js` | `KEEP` | MongoDB connection helper | Required by `server.js` and by 9 scripts |
 | `backend/config/adminPermissions.js` | `backend/config/adminPermissions.js` | `KEEP` | Default admin permission set | Required by `scripts/bootstrapSuperAdmin.js` |
 | `backend/testConnection.js` | `backend/scripts/diagnostics/testConnection.js` | `MOVE` | Standalone DB probe; does not belong in the backend root | Requires `dotenv` and `mongodb`. `mongodb` is currently present only as a transitive dependency of mongoose, so declare it if this script must keep working |
@@ -52,11 +54,11 @@ Companion to `PROPOSED_PROJECT_STRUCTURE.md`. Every action was decided after che
 
 All controllers use `require("../models/*")`, `require("../services/*")`, and one sibling import (`orderController` -> `./checkoutController`). Sub-folding them changes every importer's relative depth.
 
-**Recommendation for this phase: `KEEP` all 33 files in `backend/controllers/` with no subfolder.** Sub-folding is documented as a target state in `PROPOSED_PROJECT_STRUCTURE.md` but is not in the move list, because it requires rewriting every controller `require()` in `routes/*` and both test scripts simultaneously, and `orderController`'s sibling import of `./checkoutController` must stay in the same folder.
+**Decision: keep `backend/controllers/` flat.** No domain subfolders are introduced in this restructuring. All 33 files stay at the current depth with their existing names, matching `PROPOSED_PROJECT_STRUCTURE.md`. Domain grouping is conveyed by filename prefixes (`admin*`, `seller*`, `wallet*`, `product*`, `dispute*`, `review*`) and by route mount prefixes.
 
 | Current path pattern | Proposed destination | Action | Reason | Dependencies / Risks |
 |----------------------|----------------------|--------|--------|----------------------|
-| `backend/controllers/*.js` (33 files) | `backend/controllers/` | `KEEP` | Every controller is imported by at least one route or script. No unused controller was found | Sub-folding into domain folders is a later, separate batch |
+| `backend/controllers/*.js` (33 files) | `backend/controllers/` | `KEEP` | Every controller is imported by at least one route or script. No unused controller was found | Flat directory retained; do not sub-fold |
 | `backend/controllers/checkoutController.js` | `backend/controllers/` | `KEEP` | Re-exported through `orderController` for export compatibility and imported directly by `scripts/checkoutTests.js`, `scripts/controllerE2E.js`, `scripts/syntaxCheck.js` | `syntaxCheck.js` hard-codes the path string `controllers/checkoutController.js`. Any move breaks that hard-coded list |
 | `backend/controllers/walletController.js` | `backend/controllers/` | `KEEP` | Wallet deposits, transactions, and admin approval | Contains inline bank-account encryption using `WALLET_ENCRYPTION_KEY`; distinct from `services/payoutEncryptionService.js`. Possible duplicate crypto logic, flagged for review |
 
@@ -66,7 +68,7 @@ All controllers use `require("../models/*")`, `require("../services/*")`, and on
 
 | Current path | Proposed destination | Action | Reason | Dependencies / Risks |
 |--------------|----------------------|--------|--------|----------------------|
-| `backend/routes/*.js` (28 files) | `backend/routes/` | `KEEP` | All 28 are required by `server.js`. None is unused | Mount order in `server.js` matters: specific `/api/admin/*` and `/api/seller/*` prefixes are mounted before the general routers |
+| `backend/routes/*.js` (28 files) | `backend/routes/` | `KEEP` | All 28 are required by `server.js`. None is unused | Flat directory retained. Mount order in `server.js` matters: specific `/api/admin/*` and `/api/seller/*` prefixes are mounted before the general routers |
 | `backend/routes/testEmailRoute.js` | `backend/routes/` | `MANUAL REVIEW` | Mounted at `/api/test-email`, admin-protected, reads `EMAIL_TEST_RECIPIENT`. Functional but development-oriented | Required by `server.js`. Removing it means editing `server.js` and deciding whether the endpoint belongs in production |
 | `backend/routes/orderRoutes.js` | `backend/routes/` | `KEEP` | Mounted at `/api/seller/orders` | Name suggests seller-only, and it is; do not infer the mount path from the filename |
 | `backend/routes/customerOrderRoutes.js` | `backend/routes/` | `KEEP` | Mounted at `/api/orders` | Same naming caution as above |
@@ -78,7 +80,7 @@ All controllers use `require("../models/*")`, `require("../services/*")`, and on
 
 | Current path pattern | Proposed destination | Action | Reason | Dependencies / Risks |
 |----------------------|----------------------|--------|--------|----------------------|
-| `backend/middleware/*.js` (10 files) | `backend/middleware/` | `KEEP` | All are imported by route modules | `adminLoginAlertMiddleware.js` imports `../utils/sendEmail` and `../models/AdminProfile`; sub-folding would break it |
+| `backend/middleware/*.js` (10 files) | `backend/middleware/` | `KEEP` | All are imported by route modules | Flat directory retained. `adminLoginAlertMiddleware.js` imports `../utils/sendEmail` and `../models/AdminProfile`; sub-folding would break it |
 
 ---
 
@@ -156,11 +158,11 @@ None of these are required by any module, script, or build step. They are captur
 | Current path | Proposed destination | Action | Reason | Dependencies / Risks |
 |--------------|----------------------|--------|--------|----------------------|
 | `backend/node_modules/` (2,941 tracked files) | (unchanged path) | `UNTRACK` | Installed dependencies do not belong in version control | Remove from the index only, never from disk: `git rm -r --cached backend/node_modules`. Restore locally with `npm ci`. History still contains these blobs; see `SECURITY_AND_GIT_HYGIENE.md` |
-| `backend/private_uploads/` | `backend/private_uploads/` | `KEEP` + `UNTRACK` contents | Runtime storage for seller KYC and product proofs. Not moved in this phase | Storage roots are `__dirname`-relative with env overrides. Moving requires code edits plus relocating existing files. Currently 1 tracked image under `product-proofs/` |
+| `backend/private_uploads/` | `backend/private_uploads/` | `KEEP` (directory); its one tracked file is `UNTRACK` below | Runtime storage for seller KYC and product proofs. Not moved in this phase | Storage roots are `__dirname`-relative with env overrides. Moving requires code edits plus relocating existing files. Currently 1 tracked image under `product-proofs/` |
 | `backend/private_uploads/product-proofs/6b0464a2b26d6706f4af4fe5/017e0638-833e-4bd1-b4d5-40d62fb1349d.jpg` | (unchanged path) | `UNTRACK` | User-uploaded verification proof in a private directory | Untrack from the index; keep on disk. Do not delete, it may be referenced by a product record |
 | `backend/private_uploads/seller-kyc/6b02902f18dfecb2d70a0e8c/` | (unchanged path) | `MANUAL REVIEW` | Empty directory, untracked | Runtime-created per-seller folder, or leftover. Confirm before any cleanup |
-| `backend/public_uploads/products/images/` (11 tracked files) | `backend/public_uploads/products/images/` | `KEEP` + `MANUAL REVIEW` on tracking | Product images served publicly. Not moved | May be referenced by Product documents in the database. Untracking does not delete them, but a fresh clone would lose them, so decide deliberately: track, or use object storage |
-| `backend/public_uploads/products/videos/38c74063-07ac-4eda-bf3a-d82c521f73b5.mp4` | (unchanged path) | `KEEP` + `MANUAL REVIEW` on tracking | Product video | Large binary in Git. Same tracking decision as images |
+| `backend/public_uploads/products/images/` (11 tracked files) | `backend/public_uploads/products/images/` | `KEEP` (location); tracking policy is `MANUAL REVIEW` | Product images served publicly. Not moved | May be referenced by Product documents in the database. Untracking does not delete them, but a fresh clone would lose them, so decide deliberately: track, or use object storage |
+| `backend/public_uploads/products/videos/38c74063-07ac-4eda-bf3a-d82c521f73b5.mp4` | (unchanged path) | `KEEP` (location); tracking policy is `MANUAL REVIEW` | Product video | Large binary in Git. Same tracking decision as images |
 
 ---
 
@@ -174,7 +176,7 @@ None of these are required by any module, script, or build step. They are captur
 | `frontend/eslint.config.js` | `frontend/eslint.config.js` | `KEEP` | ESLint flat config | `npm run lint` depends on it |
 | `frontend/index.html` | `frontend/index.html` | `KEEP` | Vite SPA shell | References `/src/main.jsx` |
 | `frontend/.env` | (unchanged path) | `UNTRACK` + `KEEP` locally | Holds `VITE_API_URL` | Untrack; provide `frontend/.env.example` |
-| (new file) | `frontend/.env.example` | `MANUAL REVIEW` (new file, not a move) | Documents `VITE_API_URL` without a value | Names only |
+| `.env.example` (does not exist yet) | `frontend/.env.example` | `CREATE` | Documents `VITE_API_URL` without a value | Names only |
 | `frontend/.gitignore` | `frontend/.gitignore` | `KEEP` | Already covers `node_modules`, `dist`, logs, editor folders | Superseded in effect by a working root `.gitignore`; keeping both is harmless |
 | `frontend/README.md` | `frontend/README.md` | `KEEP` | Vite starter README | Consider replacing with project-specific notes later |
 | `frontend/astryx-component-audit.txt` | (unchanged path) | `MANUAL REVIEW` | Text artifact, possibly regenerable Astryx CLI output | No references found in code or config. Confirm it is regenerable before deleting |
@@ -253,11 +255,11 @@ All 50 page files stay in their role folders. `App.jsx` imports each one by rela
 | Current path | Proposed destination | Action | Reason | Dependencies / Risks |
 |--------------|----------------------|--------|--------|----------------------|
 | `frontend/src/assets/categories/*.webp` (6) | `frontend/src/assets/categories/` | `KEEP` | Already organized in a subfolder | Imported by catalog pages |
-| `frontend/src/assets/hero.png` | `frontend/src/assets/banners/hero.png` | `MOVE` | Banner image sitting in the assets root | Imported by `pages/public/Home.jsx` (or the hero component); update the asset import path |
+| `frontend/src/assets/hero.png` | (unchanged) | `MANUAL REVIEW` | Banner-like image in the assets root, but no importer was found in the repository | Search returned no reference outside this audit document. Confirm whether it is dead or planned before moving or deleting |
 | `frontend/src/assets/hero-banner.png` | `frontend/src/assets/banners/hero-banner.png` | `MOVE` | Banner image sitting in the assets root | Verified imported by `pages/public/Home.jsx` as `../../assets/hero-banner.png`; update to `../../assets/banners/hero-banner.png` |
 | `frontend/src/assets/final-shopping-banner.png` | `frontend/src/assets/banners/final-shopping-banner.png` | `MOVE` | Banner image sitting in the assets root | Verified imported by `pages/public/Home.jsx`; update the import path |
 
-This is the only frontend file move proposed. Verify each importer before moving, since `hero.png` was not confirmed as imported anywhere.
+These two banner images are the only frontend file moves proposed. `hero.png` stays at the assets root pending manual review.
 
 ---
 
@@ -278,14 +280,29 @@ This is the only frontend file move proposed. Verify each importer before moving
 
 | Action | Count | Where |
 |--------|-------|-------|
-| `KEEP` | All tracked files not listed under another action below | Application code, models, services, middleware, routes, pages, components, assets in `categories/`, manifests, lockfiles, config files, existing `docs/maintenance/*` |
-| `UNTRACK` | 2,944 tracked paths | 2,941 `node_modules` files + `backend/.env` + `frontend/.env` + 1 private proof image. Public uploads (12 files) only if the tracking policy decision goes that way |
-| `MOVE` | 19 tracked files | 14 backend files (2 `bootstrap/`, 7 `migrations/`, 4 `diagnostics/`, plus `testConnection.js`), 3 frontend banner images, and the 2 existing docs into `docs/api/` and `docs/database/` |
-| `RENAME` | 3 tracked files | `checkoutTests.js`, `checkoutControllerIntegrationTests.js`, `controllerE2E.js` into `backend/tests/` |
-| `DELETE` | 15 tracked files | 8 root artifacts + 6 backend text files + `backend/scripts/finalSummary.txt` |
-| `MANUAL REVIEW` | 9 items | `routes/testEmailRoute.js`, `components/SearchBar.jsx`, `frontend/astryx-component-audit.txt`, `testConnection.js` dependency on `mongodb`, empty `seller-kyc/` folder, public upload tracking policy, empty `frontend/src/routes/`, `pages/customer/CustomerProfileDetails.jsx`, new `.env.example` files |
+| `KEEP` | 227 tracked files | 3,207 tracked minus every other bucket: 2,944 `UNTRACK` + 15 `DELETE` + 18 `MOVE` + 3 `RENAME` = 2,980. Includes 33 controllers, 28 routes, 21 models, 16 services, 10 middleware, 2 config, 1 job, 1 util, `server.js`, both manifests and lockfiles, 9 frontend services, 17 components, 50 pages, 6 `assets/categories/*.webp` plus `assets/hero.png` under manual review, 6 frontend config files, 2 `frontend/public/*.svg` |
+| `UNTRACK` | 2,944 tracked paths | 2,941 files under `backend/node_modules/` + `backend/.env` + `frontend/.env` + 1 private proof image. The 12 `public_uploads` files become `UNTRACK` only if the tracking-policy review decides against keeping them |
+| `MOVE` | 18 tracked files | 14 backend files (2 to `scripts/bootstrap/`, 7 to `scripts/migrations/`, 4 to `scripts/diagnostics/`, plus `testConnection.js` to `scripts/diagnostics/`), 2 banner images to `src/assets/banners/`, 2 docs to `docs/api/` and `docs/database/` |
+| `RENAME` | 3 tracked files | `scripts/checkoutTests.js`, `scripts/checkoutControllerIntegrationTests.js`, `scripts/controllerE2E.js` into `backend/tests/{unit,integration,e2e}/` |
+| `DELETE` | 15 tracked files | 8 root artifacts (`.audit_diff.txt`, `.audit_payout_diff.txt`, `.build_out.txt`, `_eslint2.txt`, `_eslint3.txt`, `_eslint4.txt`, `_eslint_out.txt`, `.tmp_head_deposits.jsx`) + 6 `backend/*.txt` + `backend/scripts/finalSummary.txt` |
+| `CREATE` | 2 new files | `backend/.env.example`, `frontend/.env.example` |
+| `MANUAL REVIEW` | 8 items | `routes/testEmailRoute.js`, `components/SearchBar.jsx`, `assets/hero.png`, `frontend/astryx-component-audit.txt`, empty `private_uploads/seller-kyc/` folder, `public_uploads` tracking policy, empty `frontend/src/routes/`, `pages/customer/CustomerProfileDetails.jsx` |
 
-The per-section tables are authoritative. Counts here are roll-ups of the rows in those tables.
+The per-section tables are authoritative; these counts are rolled up from those rows. Directory-level rows (`backend/private_uploads/`, `backend/public_uploads/products/images/`, the four `docs/maintenance/*.md` files) describe location policy for files counted individually in another bucket, so they are not added to any count.
+
+### Reconciliation check
+
+| Bucket | Count | Note |
+|--------|-------|------|
+| Total tracked paths | 3,207 | Matches `REPOSITORY_AUDIT.md` section 1 |
+| `UNTRACK` | 2,944 | 2,941 `node_modules` + 2 `.env` + 1 private proof image |
+| `DELETE` | 15 | 8 root artifacts + 6 `backend/*.txt` + `finalSummary.txt` |
+| `MOVE` | 18 | 14 backend scripts + 2 banner images + 2 docs |
+| `RENAME` | 3 | 3 test scripts into `backend/tests/` |
+| `KEEP` | 227 | Remainder: 3,207 - 2,944 - 15 - 18 - 3 |
+| `CREATE` | 2 | New files, not part of the 3,207 tracked total |
+
+2,944 + 15 + 18 + 3 + 227 = 3,207. The four `docs/maintenance/*.md` documents are untracked working-tree files created by this audit and are excluded from the tracked total.
 
 ---
 

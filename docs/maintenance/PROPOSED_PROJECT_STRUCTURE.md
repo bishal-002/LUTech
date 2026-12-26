@@ -124,7 +124,8 @@ frontend/
     │   └── axiosClient.js
     ├── assets/
     │   ├── categories/          6 category images
-    │   ├── banners/             hero.png, hero-banner.png, final-shopping-banner.png
+    │   ├── banners/             hero-banner.png, final-shopping-banner.png (moved from assets/ root)
+    │   ├── hero.png             stays at assets/ root pending manual review (no importer found)
     │   └── icons/               (future)
     ├── components/
     │   ├── AdminRoute.jsx       KEEP in place (imported by App.jsx)
@@ -156,10 +157,10 @@ frontend/
 - **No shared-component subfolder is introduced.** `Navbar`, `Footer`, `Loader`, `ProductCard`, `AuthLayout`, `AdminRoute`, `ProtectedRoute` are imported from `../../components/X` by dozens of pages. Moving them into `components/common/` would require rewriting every one of those import statements to gain nothing functionally. They stay put.
 - **`context/` is not renamed to `contexts/`.** The rename has no functional benefit and touches `App.jsx`, `AdminRoute.jsx`, `AdminSidebar.jsx`, all admin pages, and auth pages. Not worth the churn.
 - **`index.css` stays at `src/` root** because it is imported by `main.jsx` with a single-segment relative path and is the conventional Vite location.
-- **`assets/` gains one subfolder** (`banners/`) for the three root-level banner images. Only one file per name changes; `assets/categories/` is already organized. Asset imports in `Home.jsx` and `CatalogDirectory.jsx`/`CatalogBrowse.jsx` need updating. This is the only frontend file move proposed.
+- **`assets/` gains one subfolder** (`banners/`) for the two banner images that are verified imported by `pages/public/Home.jsx` (`hero-banner.png`, `final-shopping-banner.png`). `assets/categories/` is already organized. `hero.png` has no importer in the repository, so it is left at the `assets/` root and flagged for manual review rather than moved. Updating the two `Home.jsx` asset imports is the only frontend code change required by this move.
 - **`pages/customer/CustomerProfileDetails.jsx` stays** in the same folder as `Profile.jsx`, which imports it as `./CustomerProfileDetails`. Relocating it into `components/` would be tidier but changes an import that currently works. Optional, low priority.
 - **`src/routes/` is empty and untracked.** It has no effect on the build. Either delete the empty folder or reserve it for splitting the route table out of `App.jsx` later. It is not counted as a structural problem.
-- **`pages/` keeps the four role folders.** This matches the API's own `/api/admin`, `/api/seller`, and customer-facing split, so a feature spans one pages folder and one backend subfolder.
+- **`pages/` keeps the four role folders.** This matches the API's own `/api/admin`, `/api/seller`, and customer-facing split, and mirrors the flat backend layer folders that serve them.
 
 ---
 
@@ -197,7 +198,7 @@ Both existing docs are outdated: the API doc describes products/users/cart only,
 | Group frontend pages by role | Already the case and it mirrors the backend's `/api/admin`, `/api/seller`, and customer-facing route split. Consistency is the win. |
 | Keep both lockfiles | They make installs reproducible, which matters more once `node_modules` is untracked. |
 | Create `.env.example` files (`CREATE`) | Documents required variable names without exposing values. Essential once `.env` files are untracked. |
-| Delete root diagnostic files | Eight throwaway artifacts (diffs, lint output, a stale component copy) at repository root. None are imported by anything. |
+| Delete root diagnostic files plus backend diagnostic text files | Eight root artifacts (diffs, lint output, a stale component copy), six `backend/*.txt` captures, and `backend/scripts/finalSummary.txt`. None are imported by anything. See `FILE_MOVE_DELETE_MAP.md`. |
 
 ---
 
