@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AdminLayout from "../../components/admin/AdminLayout";
 import { useAuth } from "../../context/AuthContext";
-import { getAdminDeposits } from "../../services/walletService";
+import {
+  getAdminDeposits,
+  getDepositReceipt,
+} from "../../services/walletService";
 
 const STATUS_FILTERS = [
   { value: "pending", label: "Pending" },
@@ -84,6 +87,34 @@ const getErrorMessage = (error) =>
   error?.message ||
   "Unable to load wallet deposits.";
 
+const normalizeMimeType = (value) =>
+  String(value || "").split(";")[0].trim().toLowerCase();
+
+// Failed receipt requests return JSON even though the request asks for a
+// blob, so the message has to be read from the captured blob body.
+const getReceiptErrorMessage = async (error) => {
+  const data = error?.response?.data;
+
+  if (data instanceof Blob) {
+    try {
+      const text = await data.text();
+      const parsed = JSON.parse(text);
+
+      if (parsed?.message) {
+        return String(parsed.message);
+      }
+    } catch {
+      // Not a JSON error payload; fall through to the generic message.
+    }
+  }
+
+  if (typeof data?.message === "string") {
+    return data.message;
+  }
+
+  return error?.message || "Unable to load the deposit receipt.";
+};
+
 function DetailRow({ label, value }) {
   return (
     <div className="flex flex-col gap-1">
@@ -97,8 +128,9 @@ function DetailRow({ label, value }) {
   );
 }
 
-function DepositCard({ deposit }) {
+function DepositCard({ deposit, canViewReceipt, onViewReceipt }) {
   const customer = deposit.customerId || {};
+  const hasReceipt = Boolean(deposit.receiptUploadedAt);
 
   return (
     <li className="rounded-2xl border border-[#83CDB5]/15 bg-[#103633] p-5 shadow-lg">
@@ -144,7 +176,172 @@ function DepositCard({ deposit }) {
           {deposit.adminNote}
         </div>
       )}
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+        {hasReceipt ? (
+          <p className="text-xs text-[#A9C7BD]">
+            Receipt available for verification.
+          </p>
+        ) : (
+          <p className="text-xs text-amber-300/80">
+            No receipt uploaded for this deposit.
+          </p>
+        )}
+
+        {hasReceipt && canViewReceipt ? (
+          <button
+            type="button"
+            onClick={() => onViewReceipt(deposit)}
+            className="rounded-lg border border-[#83CDB5]/30 px-3 py-2 text-xs font-bold text-[#BCE7D8] transition hover:bg-[#83CDB5]/10"
+          >
+            View Receipt
+          </button>
+        ) : (
+          <span className="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-[#A9C7BD]/60">
+            {hasReceipt ? "Receipt viewing unavailable" : "No receipt"}
+          </span>
+        )}
+      </div>
     </li>
+  );
+}
+
+function ReceiptViewer({
+  deposit,
+  objectUrl,
+  mimeType,
+  loading,
+  error,
+  onClose,
+  onRetry,
+}) {
+  const customer = deposit?.customerId || {};
+  const isImage = mimeType.startsWith("image/");
+  const isPdf = mimeType === "application/pdf";
+  const formatLabel = RECEIPT_FORMAT_LABELS[mimeType] || "File";
+
+  return (
+    <div
+      className="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto bg-black/70 p-3 sm:items-center sm:p-5"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Deposit receipt preview"
+    >
+      <div className="my-auto w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="flex items-start justify-between gap-4 bg-[#103633] p-4 text-white sm:p-5">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#83CDB5]">
+              Deposit receipt
+            </p>
+            <h2 className="mt-1 truncate text-lg font-bold">
+              {customer.name || "Unknown customer"}
+            </h2>
+            <p className="mt-1 break-all text-xs text-[#A9C7BD]">
+              {money(deposit?.amount)} ·{" "}
+              {deposit?.transactionReference || "No reference"}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close receipt preview"
+            className="rounded-lg px-3 py-1 text-2xl leading-none text-white/70 transition hover:bg-white/10 hover:text-white"
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="max-h-[70vh] overflow-auto bg-slate-100 p-3 sm:p-5">
+          {loading && (
+            <div className="flex min-h-[240px] items-center justify-center text-sm font-semibold text-slate-600">
+              Loading receipt...
+            </div>
+          )}
+
+          {!loading && error && (
+            <div className="flex min-h-[240px] flex-col items-center justify-center gap-3 px-2 text-center">
+              <p className="text-sm font-semibold text-red-700">{error}</p>
+
+              <button
+                type="button"
+                onClick={onRetry}
+                className="rounded-lg bg-[#103633] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#185047]"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
+          {!loading && !error && objectUrl && isImage && (
+            <img
+              src={objectUrl}
+              alt={`Deposit receipt for ${
+                customer.name || "customer"
+              }`}
+              className="mx-auto max-h-[65vh] w-auto max-w-full rounded-lg bg-white object-contain shadow"
+            />
+          )}
+
+          {!loading && !error && objectUrl && isPdf && (
+            <iframe
+              src={objectUrl}
+              title="Deposit receipt PDF"
+              className="h-[65vh] min-h-[320px] w-full rounded-lg border border-slate-200 bg-white"
+            />
+          )}
+
+          {!loading && !error && objectUrl && !isImage && !isPdf && (
+            <div className="flex min-h-[240px] flex-col items-center justify-center gap-3 px-2 text-center">
+              <p className="text-sm font-semibold text-slate-700">
+                This receipt cannot be previewed inline. Use the button below
+                to open it.
+              </p>
+            </div>
+          )}
+
+          {!loading && !error && objectUrl && (
+            <p className="mt-3 text-center text-xs text-slate-500">
+              {formatLabel}
+              {fileSize(deposit?.receiptSizeBytes)
+                ? ` · ${fileSize(deposit.receiptSizeBytes)}`
+                : ""}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col-reverse gap-2 border-t border-slate-200 p-4 sm:flex-row sm:justify-end">
+          {objectUrl && !loading && (
+            <>
+              <a
+                href={objectUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-center text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                Open in new tab
+              </a>
+
+              <a
+                href={objectUrl}
+                download={`deposit-receipt-${deposit?._id || "file"}`}
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-center text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                Download
+              </a>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl bg-[#103633] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#185047]"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -180,6 +377,99 @@ function AdminWalletDepositsContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Receipt viewer state. Only an object URL created from the protected
+  // response blob is ever used; no storage paths are kept.
+  const [receiptDeposit, setReceiptDeposit] = useState(null);
+  const [receiptUrl, setReceiptUrl] = useState("");
+  const [receiptMimeType, setReceiptMimeType] = useState("");
+  const [receiptLoading, setReceiptLoading] = useState(false);
+  const [receiptError, setReceiptError] = useState("");
+
+  const receiptUrlRef = useRef("");
+  const receiptRequestRef = useRef(0);
+
+  const releaseReceiptUrl = useCallback(() => {
+    if (receiptUrlRef.current) {
+      URL.revokeObjectURL(receiptUrlRef.current);
+      receiptUrlRef.current = "";
+    }
+
+    setReceiptUrl("");
+    setReceiptMimeType("");
+  }, []);
+
+  const closeReceiptViewer = useCallback(() => {
+    receiptRequestRef.current += 1;
+    releaseReceiptUrl();
+    setReceiptDeposit(null);
+    setReceiptLoading(false);
+    setReceiptError("");
+  }, [releaseReceiptUrl]);
+
+  const loadReceipt = useCallback(
+    async (deposit) => {
+      if (!deposit?._id) return;
+
+      const requestId = receiptRequestRef.current + 1;
+
+      receiptRequestRef.current = requestId;
+
+      releaseReceiptUrl();
+      setReceiptLoading(true);
+      setReceiptError("");
+
+      try {
+        const response = await getDepositReceipt(deposit._id);
+
+        // Ignore responses that arrived after the viewer was closed or
+        // another receipt was requested.
+        if (receiptRequestRef.current !== requestId) return;
+
+        const declaredType = normalizeMimeType(
+          response?.headers?.["content-type"]
+        );
+
+        const fallbackType = normalizeMimeType(
+          deposit.receiptMimeType || "application/octet-stream"
+        );
+
+        const resolvedType = RECEIPT_FORMAT_LABELS[declaredType]
+          ? declaredType
+          : fallbackType;
+
+        const blob = new Blob([response.data], { type: resolvedType });
+        const objectUrl = URL.createObjectURL(blob);
+
+        receiptUrlRef.current = objectUrl;
+
+        setReceiptMimeType(resolvedType);
+        setReceiptUrl(objectUrl);
+      } catch (err) {
+        if (receiptRequestRef.current !== requestId) return;
+
+        setReceiptError(await getReceiptErrorMessage(err));
+      } finally {
+        if (receiptRequestRef.current === requestId) {
+          setReceiptLoading(false);
+        }
+      }
+    },
+    [releaseReceiptUrl]
+  );
+
+  const openReceiptViewer = useCallback(
+    (deposit) => {
+      if (!canManageDeposits || !deposit?.receiptUploadedAt) return;
+
+      setReceiptDeposit(deposit);
+      setReceiptUrl("");
+      setReceiptMimeType("");
+      setReceiptError("");
+      loadReceipt(deposit);
+    },
+    [canManageDeposits, loadReceipt]
+  );
+
   const loadDeposits = useCallback(async () => {
     if (!canManageDeposits) {
       setLoading(false);
@@ -205,6 +495,32 @@ function AdminWalletDepositsContent() {
   useEffect(() => {
     loadDeposits();
   }, [loadDeposits]);
+
+  useEffect(
+    () => () => {
+      receiptRequestRef.current += 1;
+
+      if (receiptUrlRef.current) {
+        URL.revokeObjectURL(receiptUrlRef.current);
+        receiptUrlRef.current = "";
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!receiptDeposit) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        closeReceiptViewer();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [receiptDeposit, closeReceiptViewer]);
 
   if (!canManageDeposits) {
     return <AccessDenied />;
@@ -318,9 +634,26 @@ function AdminWalletDepositsContent() {
       {!loading && deposits.length > 0 && (
         <ul className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {deposits.map((deposit) => (
-            <DepositCard key={deposit._id} deposit={deposit} />
+            <DepositCard
+              key={deposit._id}
+              deposit={deposit}
+              canViewReceipt={canManageDeposits}
+              onViewReceipt={openReceiptViewer}
+            />
           ))}
         </ul>
+      )}
+
+      {receiptDeposit && (
+        <ReceiptViewer
+          deposit={receiptDeposit}
+          objectUrl={receiptUrl}
+          mimeType={receiptMimeType}
+          loading={receiptLoading}
+          error={receiptError}
+          onClose={closeReceiptViewer}
+          onRetry={() => loadReceipt(receiptDeposit)}
+        />
       )}
     </div>
   );
