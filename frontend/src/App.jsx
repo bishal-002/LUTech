@@ -69,6 +69,7 @@ import AdminPayouts from "./pages/admin/AdminPayouts";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminTeam from "./pages/admin/AdminTeam";
 import AdminAuditLogs from "./pages/admin/AdminAuditLogs";
+import AdminWalletDeposits from "./pages/admin/AdminWalletDeposits";
 
 // Get logged-in user information
 function getUserInfo() {
@@ -329,6 +330,10 @@ function App() {
           <Route path="/admin/settings" element={<AdminSettings />} />
           <Route path="/admin/team" element={<AdminTeam />} />
           <Route path="/admin/audit-logs" element={<AdminAuditLogs />} />
+          <Route
+            path="/admin/wallet-deposits"
+            element={<AdminWalletDeposits />}
+          />
         </Route>
 
         {/* NOT FOUND */}
