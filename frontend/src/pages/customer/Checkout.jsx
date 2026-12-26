@@ -10,6 +10,7 @@ import {
   getCustomerProfile,
   updateCustomerProfile,
 } from "../../services/userService";
+import { getCustomerWallet } from "../../services/walletService";
 
 // ======================================================
 // CONSTANTS
@@ -89,6 +90,22 @@ const getMainImage = (product) => {
   return mainImage?.url || product?.image || "";
 };
 
+const PAYMENT_METHODS = [
+  {
+    value: "COD",
+    label: "Cash on Delivery",
+    description: "Pay in cash when your order is delivered.",
+  },
+  {
+    value: "WALLET",
+    label: "LUTech Wallet",
+    description:
+      "Pay the full payable amount from your LUTech wallet balance.",
+  },
+];
+
+const toPoisha = (value) => Math.round(Number(value || 0) * 100);
+
 // Convert known backend COD rejection messages into
 // clearer customer-facing explanations.
 const getCodRestrictionDetails = (message = "") => {
@@ -166,6 +183,14 @@ function Checkout() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
+  // Payment method
+  const [paymentMethod, setPaymentMethod] = useState("COD");
+
+  // Wallet balance
+  const [walletBalance, setWalletBalance] = useState(0);
+  const [walletLoaded, setWalletLoaded] = useState(false);
+  const [walletError, setWalletError] = useState("");
+
   // Feedback
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -178,14 +203,32 @@ function Checkout() {
   const loadCheckoutData = useCallback(async () => {
     setLoading(true);
     setError("");
+    setWalletError("");
 
     try {
-      const [cartResponse, profileResponse] = await Promise.all([
+      const [cartResponse, profileResponse, walletResponse] =
+        await Promise.all([
         axiosClient.get("/cart"),
         getCustomerProfile(),
+        getCustomerWallet().catch(() => null),
       ]);
 
       const user = profileResponse.user || {};
+
+      const availableBalance = Number(
+        walletResponse?.wallet?.balance
+      );
+
+      if (Number.isFinite(availableBalance)) {
+        setWalletBalance(availableBalance);
+        setWalletLoaded(true);
+      } else {
+        setWalletBalance(0);
+        setWalletLoaded(false);
+        setWalletError(
+          "Your wallet balance could not be loaded. Cash on Delivery is still available."
+        );
+      }
 
       const formattedItems = (
         cartResponse.data?.items || []
@@ -305,6 +348,35 @@ function Checkout() {
       ),
     [cartItems]
   );
+
+  // The backend does not calculate courier fees, so the product subtotal is
+  // the complete payable amount submitted at checkout.
+  const payableAmount = subtotal;
+  const payablePoisha = toPoisha(payableAmount);
+  const walletBalancePoisha = toPoisha(walletBalance);
+
+  const walletCoversTotal =
+    walletLoaded && walletBalancePoisha >= payablePoisha;
+
+  const walletShortfall = walletCoversTotal
+    ? 0
+    : (payablePoisha - walletBalancePoisha) / 100;
+
+  // Fall back to COD if the wallet can no longer cover the payable amount.
+  useEffect(() => {
+    if (paymentMethod === "WALLET" && cartItems.length > 0 && !walletCoversTotal) {
+      setPaymentMethod("COD");
+    }
+  }, [paymentMethod, cartItems.length, walletCoversTotal]);
+
+  const selectPaymentMethod = (method) => {
+    if (submitting) return;
+
+    if (method === "WALLET" && !walletCoversTotal) return;
+
+    setPaymentMethod(method);
+    clearFeedback();
+  };
 
   // ======================================================
   // GENERAL FEEDBACK RESET
@@ -578,6 +650,19 @@ function Checkout() {
       return;
     }
 
+    if (paymentMethod === "WALLET" && !walletCoversTotal) {
+      setError(
+        walletLoaded
+          ? `Your wallet balance of ${formatPrice(
+              walletBalance
+            )} is not enough to pay ${formatPrice(
+              payableAmount
+            )}. Add funds or choose Cash on Delivery.`
+          : "Your wallet balance could not be loaded. Choose Cash on Delivery or refresh the page."
+      );
+      return;
+    }
+
     try {
       setSubmitting(true);
 
@@ -600,6 +685,8 @@ function Checkout() {
       const response = await axiosClient.post(
         "/orders/checkout",
         {
+          paymentMethod,
+
           shippingName:
             addressForm.recipientName.trim(),
 
