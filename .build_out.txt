@@ -1,0 +1,29 @@
+
+> frontend@0.0.0 build
+> vite build
+
+[36mvite v8.2.2 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 3333 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                     0.54 kB │ gzip:   0.33 kB
+dist/assets/laptops-B2zWEgOy.webp                  22.42 kB
+dist/assets/mobiles-CNnbzy4L.webp                  38.29 kB
+dist/assets/audio-CO_RXMAf.webp                    41.34 kB
+dist/assets/watches-BS8EFO8n.webp                  93.34 kB
+dist/assets/gaming-C93LNFhs.webp                  248.25 kB
+dist/assets/accessories-BLlc9R7h.webp             411.05 kB
+dist/assets/final-shopping-banner-k2PcVOG2.png  4,277.53 kB
+dist/assets/hero-banner-BxkEI8dN.png            4,830.12 kB
+dist/assets/index-2SsbJAVS.css                    417.96 kB │ gzip:  65.78 kB
+dist/assets/rolldown-runtime-hePW80VL.js            0.71 kB │ gzip:   0.42 kB
+dist/assets/Tooltip-zVezkbjP.js                    56.06 kB │ gzip:  18.75 kB
+dist/assets/index-FMI27miY.js                   1,207.33 kB │ gzip: 294.56 kB
+
+[32m✓ built in 3.41s[39m
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m

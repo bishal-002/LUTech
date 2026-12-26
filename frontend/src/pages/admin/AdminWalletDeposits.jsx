@@ -713,6 +713,54 @@ function AdminWalletDepositsContent() {
     }
   }, [canManageDeposits, status]);
 
+  // Declared after loadDeposits because a successful decision refreshes the
+  // queue. decisionRef guards against duplicate submissions, and the entered
+  // note is only cleared once the request succeeds.
+  const submitDecision = useCallback(async () => {
+    if (!canManageDeposits) return;
+    if (!decision?.deposit?._id) return;
+    if (decisionRef.current) return;
+
+    const isApprove = decision.mode === "approve";
+    const note = decisionNote.trim();
+
+    if (!isApprove && !note) {
+      setDecisionError("A rejection reason is required.");
+      return;
+    }
+
+    decisionRef.current = true;
+    setDecisionSubmitting(true);
+    setDecisionError("");
+
+    try {
+      if (isApprove) {
+        await approveDeposit(decision.deposit._id, note);
+      } else {
+        await rejectDeposit(decision.deposit._id, note);
+      }
+
+      decisionRef.current = false;
+
+      setDecision(null);
+      setDecisionNote("");
+      setDecisionError("");
+
+      await loadDeposits();
+    } catch (err) {
+      // Keep the modal open together with the entered note so the admin can
+      // retry without retyping the reason.
+      setDecisionError(
+        err?.response?.data?.message ||
+          err?.message ||
+          `Unable to ${isApprove ? "approve" : "reject"} this deposit.`
+      );
+    } finally {
+      decisionRef.current = false;
+      setDecisionSubmitting(false);
+    }
+  }, [canManageDeposits, decision, decisionNote, loadDeposits]);
+
   useEffect(() => {
     loadDeposits();
   }, [loadDeposits]);
