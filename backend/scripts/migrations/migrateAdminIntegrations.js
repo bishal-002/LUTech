@@ -5,11 +5,11 @@ const mongoose = require("mongoose");
 const connectDB = require("../../config/db");
 
 const PlatformSettings = require(
-  "../models/PlatformSettings"
+  "../../models/PlatformSettings"
 );
 
 const AdminProfile = require(
-  "../models/AdminProfile"
+  "../../models/AdminProfile"
 );
 
 // ======================================================
