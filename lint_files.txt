@@ -1,0 +1,12 @@
+﻿D:\Project\LUTech\frontend\src\assets\banners\final-shopping-banner.png
+D:\Project\LUTech\frontend\src\assets\banners\hero-banner.png
+D:\Project\LUTech\frontend\src\assets\categories\accessories.webp
+D:\Project\LUTech\frontend\src\assets\categories\audio.webp
+D:\Project\LUTech\frontend\src\assets\categories\gaming.webp
+D:\Project\LUTech\frontend\src\assets\categories\laptops.webp
+D:\Project\LUTech\frontend\src\assets\categories\mobiles.webp
+D:\Project\LUTech\frontend\src\assets\categories\watches.webp
+D:\Project\LUTech\frontend\src\components\customer\CustomerProfileDetails.jsx
+D:\Project\LUTech\frontend\src\components\customer\OrderProductReview.jsx
+D:\Project\LUTech\frontend\src\components\public\HomeCatalogs.jsx
+D:\Project\LUTech\frontend\src\components\public\ProductCompatibilityReviews.jsx

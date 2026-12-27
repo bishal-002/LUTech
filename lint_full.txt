@@ -1,0 +1,929 @@
+﻿
+> frontend@0.0.0 lint
+> eslint .
+
+
+D:\Project\LUTech\frontend\src\components\Navbar.jsx
+  102:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  100 |
+  101 |   useEffect(() => {
+> 102 |     setMobileMenuOpen(false);
+      |     ^^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  103 |     setAccountMenuOpen(false);
+  104 |     setMobileAccountOpen(false);
+  105 |   }, [location.pathname, location.search]);  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\components\admin\AdminLayout.jsx
+  9:9  error  'location' is assigned a value but never used  no-unused-vars
+
+D:\Project\LUTech\frontend\src\components\customer\CustomerProfileDetails.jsx
+  129:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  127 |
+  128 |   useEffect(() => {
+> 129 |     loadProfile();
+      |     ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  130 |   }, [loadProfile]);
+  131 |
+  132 |   // ======================================================  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\components\customer\OrderProductReview.jsx
+   99:10  error  'editing' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           no-unused-vars
+  159:5   error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  157 |
+  158 |   useEffect(() => {
+> 159 |     loadReview();
+      |     ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  160 |   }, [loadReview]);
+  161 |
+  162 |   const startEditing = () => {  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\components\public\ProductCompatibilityReviews.jsx
+   53:5   error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  51 |
+  52 |   useEffect(() => {
+> 53 |     loadCompatibility();
+     |     ^^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  54 |   }, [loadCompatibility]);
+  55 |
+  56 |   return (     react-hooks/set-state-in-effect
+  230:5   error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  228 |
+  229 |   useEffect(() => {
+> 230 |     loadReviews();
+      |     ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  231 |   }, [loadReviews]);
+  232 |
+  233 |   const distribution = [  react-hooks/set-state-in-effect
+  288:40  error  'index' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   no-unused-vars
+
+D:\Project\LUTech\frontend\src\components\seller\SellerLayout.jsx
+  40:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  38 |
+  39 |   useEffect(() => {
+> 40 |     setSidebarOpen(false);
+     |     ^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  41 |   }, [location.pathname]);
+  42 |
+  43 |   return (  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\components\seller\SellerSidebar.jsx
+  23:7  error  The value assigned to 'userInfo' is not used in subsequent statements  no-useless-assignment
+
+D:\Project\LUTech\frontend\src\components\seller\SellerTopbar.jsx
+  7:7  error  The value assigned to 'userInfo' is not used in subsequent statements  no-useless-assignment
+
+D:\Project\LUTech\frontend\src\context\AuthContext.jsx
+  128:17  error  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+D:\Project\LUTech\frontend\src\pages\admin\AdminAuditLogs.jsx
+  162:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  160 |
+  161 |   useEffect(() => {
+> 162 |     loadLogs();
+      |     ^^^^^^^^ Avoid calling setState() directly within an effect
+  163 |   }, [loadLogs]);
+  164 |
+  165 |   const updateFilter = (key, value) => {  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\admin\AdminCatalog.jsx
+  654:9  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  652 |
+  653 |     useEffect(() => {
+> 654 |         loadCatalog();
+      |         ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  655 |     }, [loadCatalog]);
+  656 |
+  657 |     const visibleBrands = useMemo(() => {  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\admin\AdminDashboard.jsx
+  205:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  203 |
+  204 |   useEffect(() => {
+> 205 |     fetchDashboardData();
+      |     ^^^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  206 |   }, [fetchDashboardData]);
+  207 |
+  208 |   const userStats = data.userStats;  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\admin\AdminDisputes.jsx
+  932:20  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  930 |
+  931 |   useEffect(() => {
+> 932 |     if (canAccess) loadLists();
+      |                    ^^^^^^^^^ Avoid calling setState() directly within an effect
+  933 |     else setLoading(false);
+  934 |   }, [canAccess, loadLists]);
+  935 |  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\admin\AdminPayouts.jsx
+  454:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  452 |
+  453 |   useEffect(() => {
+> 454 |     loadData();
+      |     ^^^^^^^^ Avoid calling setState() directly within an effect
+  455 |   }, [loadData]);
+  456 |
+  457 |   const openDetails = async (payoutId) => {  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\admin\AdminProductModeration.jsx
+  715:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  713 |
+  714 |   useEffect(() => {
+> 715 |     loadProducts();
+      |     ^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  716 |   }, [loadProducts]);
+  717 |
+  718 |   const pendingCount = useMemo(  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\admin\AdminSellerApplications.jsx
+   23:7  error  'DOCUMENTS' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              no-unused-vars
+  287:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  285 |
+  286 |   useEffect(() => {
+> 287 |     fetchDetails();
+      |     ^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  288 |   }, [fetchDetails]);
+  289 |
+  290 |   const handleApprove = async () => {                          react-hooks/set-state-in-effect
+  837:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  835 |
+  836 |   useEffect(() => {
+> 837 |     fetchApplications();
+      |     ^^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  838 |   }, [fetchApplications]);
+  839 |
+  840 |   const filteredApplications = useMemo(() => {  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\admin\AdminSettings.jsx
+  132:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  130 |   useEffect(() => {
+  131 |     if (isSuperAdmin && canManageSettings) {
+> 132 |       loadSettings();
+      |       ^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  133 |     } else {
+  134 |       setLoading(false);
+  135 |     }  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\admin\AdminTeam.jsx
+   10:3   error  'updateAdminProfileSecurity' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      no-unused-vars
+  329:23  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  327 |
+  328 |   useEffect(() => {
+> 329 |     if (isSuperAdmin) loadProfiles();
+      |                       ^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  330 |     else setLoading(false);
+  331 |   }, [isSuperAdmin, loadProfiles]);
+  332 |  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\admin\AdminUsers.jsx
+  199:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  197 |
+  198 |   useEffect(() => {
+> 199 |     fetchUsers();
+      |     ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  200 |   }, [fetchUsers]);
+  201 |
+  202 |   useEffect(() => {                                          react-hooks/set-state-in-effect
+  203:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  201 |
+  202 |   useEffect(() => {
+> 203 |     fetchStats();
+      |     ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  204 |   }, [fetchStats]);
+  205 |
+  206 |   // ======================================================  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\admin\AdminWalletDeposits.jsx
+  585:10  error  'notice' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                no-unused-vars
+  585:18  error  'setNotice' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             no-unused-vars
+  765:5   error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  763 |
+  764 |   useEffect(() => {
+> 765 |     loadDeposits();
+      |     ^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  766 |   }, [loadDeposits]);
+  767 |
+  768 |   useEffect(  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\customer\BecomeSeller.jsx
+  245:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  243 |
+  244 |   useEffect(() => {
+> 245 |     loadApplication();
+      |     ^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  246 |   }, [loadApplication]);
+  247 |
+  248 |   const handleChange = (event) => {  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\customer\Checkout.jsx
+  326:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  324 |
+  325 |   useEffect(() => {
+> 326 |     loadCheckoutData();
+      |     ^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  327 |   }, [loadCheckoutData]);
+  328 |
+  329 |   // ======================================================                                                                           react-hooks/set-state-in-effect
+  368:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  366 |   useEffect(() => {
+  367 |     if (paymentMethod === "WALLET" && cartItems.length > 0 && !walletCoversTotal) {
+> 368 |       setPaymentMethod("COD");
+      |       ^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  369 |     }
+  370 |   }, [paymentMethod, cartItems.length, walletCoversTotal]);
+  371 |  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\customer\CustomerAccountDashboard.jsx
+  183:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  181 |
+  182 |   useEffect(() => {
+> 183 |     loadDashboard();
+      |     ^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  184 |   }, [loadDashboard]);
+  185 |
+  186 |   if (loading) {  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\customer\CustomerAddressBook.jsx
+  143:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  141 |
+  142 |   useEffect(() => {
+> 143 |     loadAddresses();
+      |     ^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  144 |   }, [loadAddresses]);
+  145 |
+  146 |   // ====================================================  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\customer\CustomerDisputeCreate.jsx
+  123:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  121 |
+  122 |   useEffect(() => {
+> 123 |     fetchData();
+      |     ^^^^^^^^^ Avoid calling setState() directly within an effect
+  124 |   }, [fetchData]);
+  125 |
+  126 |   const disputedOrderIds = useMemo(                    react-hooks/set-state-in-effect
+  156:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  154 |
+  155 |   useEffect(() => {
+> 156 |     setSelectedItems({});
+      |     ^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  157 |   }, [orderId]);
+  158 |
+  159 |   const selectedLines = useMemo(() => {  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\customer\CustomerDisputeDetails.jsx
+  128:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  126 |
+  127 |   useEffect(() => {
+> 128 |     fetchDispute();
+      |     ^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  129 |   }, [fetchDispute]);
+  130 |
+  131 |   const isActive = [  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\customer\CustomerDisputes.jsx
+  109:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  107 |
+  108 |   useEffect(() => {
+> 109 |     fetchDisputes();
+      |     ^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  110 |   }, [fetchDisputes]);
+  111 |
+  112 |   const activeCount = disputes.filter((item) =>  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\customer\CustomerMyGear.jsx
+  438:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  436 |
+  437 |   useEffect(() => {
+> 438 |     loadDevices();
+      |     ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  439 |   }, [loadDevices]);
+  440 |
+  441 |   // ----------------------------------------------------  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\customer\CustomerNotificationPreferences.jsx
+  156:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  154 |
+  155 |   useEffect(() => {
+> 156 |     loadPreferences();
+      |     ^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  157 |   }, [loadPreferences]);
+  158 |
+  159 |   const handleToggle = (key, value) => {  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\customer\CustomerOrderDetails.jsx
+  394:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  392 |
+  393 |   useEffect(() => {
+> 394 |     fetchOrder();
+      |     ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  395 |   }, [fetchOrder]);
+  396 |
+  397 |   const items = order?.items || [];  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\customer\CustomerOrders.jsx
+  260:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  258 |
+  259 |   useEffect(() => {
+> 260 |     fetchOrders();
+      |     ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  261 |   }, [fetchOrders]);
+  262 |
+  263 |   const activeOrders = orders.filter(  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\customer\CustomerWishlist.jsx
+  160:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  158 |
+  159 |   useEffect(() => {
+> 160 |     loadShoppingData();
+      |     ^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  161 |   }, [loadShoppingData]);
+  162 |
+  163 |   // ======================================================  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\public\CatalogBrowse.jsx
+  133:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  131 |
+  132 |   useEffect(() => {
+> 133 |     fetchProducts();
+      |     ^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  134 |   }, [fetchProducts]);
+  135 |
+  136 |   const pageNumbers = useMemo(() => {  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\public\CompatibleProducts.jsx
+  165:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  163 |
+  164 |   useEffect(() => {
+> 165 |     loadDevices();
+      |     ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  166 |
+  167 |     return () => {
+  168 |       deviceRequestRef.current += 1;                                                                                   react-hooks/set-state-in-effect
+  178:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  176 |   useEffect(() => {
+  177 |     if (!requestedDeviceId) {
+> 178 |       setSelectedDevice(null);
+      |       ^^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  179 |       setSelectedDeviceError("");
+  180 |       setSelectedDeviceLoading(false);
+  181 |       return;  react-hooks/set-state-in-effect
+  312:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  310 |
+  311 |   useEffect(() => {
+> 312 |     loadCompatibleProducts();
+      |     ^^^^^^^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  313 |
+  314 |     return () => {
+  315 |       productRequestRef.current += 1;                                                            react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\public\Home.jsx
+   67:10  error  'ProductSection' is defined but never used       no-unused-vars
+  145:7   error  'categories' is assigned a value but never used  no-unused-vars
+
+D:\Project\LUTech\frontend\src\pages\public\ProductDetails.jsx
+  156:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  154 |
+  155 |   useEffect(() => {
+> 156 |     fetchProduct();
+      |     ^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  157 |   }, [fetchProduct]);
+  158 |
+  159 |   // Track recently viewed products for customers  react-hooks/set-state-in-effect
+  232:9  error  The value assigned to 'currentUser' is not used in subsequent statements                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        no-useless-assignment
+
+D:\Project\LUTech\frontend\src\pages\public\Products.jsx
+  191:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  189 |
+  190 |   useEffect(() => {
+> 191 |     fetchCatalog();
+      |     ^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  192 |   }, [fetchCatalog]);
+  193 |
+  194 |   // --------------------------------------------------  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\public\Register.jsx
+  251:14  error  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+  249 |
+  250 |           <div className="relative">
+> 251 |             <FieldIcon type="name" />
+      |              ^^^^^^^^^ This component is created during render
+  252 |
+  253 |             <input
+  254 |               id="name"
+
+  183 |     );
+  184 |
+> 185 |   const FieldIcon = ({ type }) => (
+      |                     ^^^^^^^^^^^^^^^
+> 186 |     <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[#89958D]">
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 187 |       {type === "name" ? (
+      ΓÇª
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 212 |     </span>
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 213 |   );
+      | ^^^^ The component is created during render here
+  214 |
+  215 |   return (
+  216 |     <AuthLayout                                                                                                                                         react-hooks/static-components
+  278:14  error  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+  276 |
+  277 |           <div className="relative">
+> 278 |             <FieldIcon type="email" />
+      |              ^^^^^^^^^ This component is created during render
+  279 |
+  280 |             <input
+  281 |               id="email"
+
+  183 |     );
+  184 |
+> 185 |   const FieldIcon = ({ type }) => (
+      |                     ^^^^^^^^^^^^^^^
+> 186 |     <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[#89958D]">
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 187 |       {type === "name" ? (
+      ΓÇª
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 212 |     </span>
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 213 |   );
+      | ^^^^ The component is created during render here
+  214 |
+  215 |   return (
+  216 |     <AuthLayout                                                                                                                                       react-hooks/static-components
+  340:16  error  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+  338 |               className="absolute inset-y-0 right-0 flex items-center justify-center px-4 text-[#89958D] transition hover:text-[#1A2E26]"
+  339 |             >
+> 340 |               <EyeIcon visible={showPassword} />
+      |                ^^^^^^^ This component is created during render
+  341 |             </button>
+  342 |           </div>
+  343 |
+
+  155 |     "w-full min-w-0 rounded-lg border border-[#E5E9E5] bg-[#F9FAF9] py-3 pl-11 pr-12 text-sm text-[#20332B] outline-none transition placeholder:text-[#A0AAA3] hover:border-[#C7D5CA] focus:border-[#1A2E26] focus:bg-white focus:ring-4 focus:ring-[#1A2E26]/10";
+  156 |
+> 157 |   const EyeIcon = ({ visible }) =>
+      |                   ^^^^^^^^^^^^^^^^
+> 158 |     visible ? (
+      | ^^^^^^^^^^^^^^^
+> 159 |       <svg
+      ΓÇª
+      | ^^^^^^^^^^^^^^^
+> 182 |       </svg>
+      | ^^^^^^^^^^^^^^^
+> 183 |     );
+      | ^^^^^^ The component is created during render here
+  184 |
+  185 |   const FieldIcon = ({ type }) => (
+  186 |     <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[#89958D]">         react-hooks/static-components
+  425:16  error  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+  423 |               className="absolute inset-y-0 right-0 flex items-center justify-center px-4 text-[#89958D] transition hover:text-[#1A2E26]"
+  424 |             >
+> 425 |               <EyeIcon visible={showConfirmPassword} />
+      |                ^^^^^^^ This component is created during render
+  426 |             </button>
+  427 |           </div>
+  428 |
+
+  155 |     "w-full min-w-0 rounded-lg border border-[#E5E9E5] bg-[#F9FAF9] py-3 pl-11 pr-12 text-sm text-[#20332B] outline-none transition placeholder:text-[#A0AAA3] hover:border-[#C7D5CA] focus:border-[#1A2E26] focus:bg-white focus:ring-4 focus:ring-[#1A2E26]/10";
+  156 |
+> 157 |   const EyeIcon = ({ visible }) =>
+      |                   ^^^^^^^^^^^^^^^^
+> 158 |     visible ? (
+      | ^^^^^^^^^^^^^^^
+> 159 |       <svg
+      ΓÇª
+      | ^^^^^^^^^^^^^^^
+> 182 |       </svg>
+      | ^^^^^^^^^^^^^^^
+> 183 |     );
+      | ^^^^^^ The component is created during render here
+  184 |
+  185 |   const FieldIcon = ({ type }) => (
+  186 |     <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[#89958D]">  react-hooks/static-components
+
+D:\Project\LUTech\frontend\src\pages\seller\SellerDashboard.jsx
+  122:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  120 |
+  121 |   useEffect(() => {
+> 122 |     loadDashboard();
+      |     ^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  123 |   }, [loadDashboard]);
+  124 |
+  125 |   const metrics = useMemo(() => {  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\seller\SellerDisputes.jsx
+  246:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  244 |
+  245 |   useEffect(() => {
+> 246 |     loadPage();
+      |     ^^^^^^^^ Avoid calling setState() directly within an effect
+  247 |   }, [loadPage]);
+  248 |
+  249 |   const openDispute = async (disputeId) => {  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\seller\SellerOrders.jsx
+  194:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  192 |
+  193 |   useEffect(() => {
+> 194 |     fetchOrders();
+      |     ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  195 |   }, [fetchOrders]);
+  196 |
+  197 |   const statistics = useMemo(() => ({  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\seller\SellerPayouts.jsx
+  209:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  207 |
+  208 |   useEffect(() => {
+> 209 |     loadPage();
+      |     ^^^^^^^^ Avoid calling setState() directly within an effect
+  210 |   }, [loadPage]);
+  211 |
+  212 |   const totals = useMemo(  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\seller\SellerProducts.jsx
+  92:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  90 |
+  91 |   useEffect(() => {
+> 92 |     fetchProducts();
+     |     ^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  93 |   }, [fetchProducts]);
+  94 |
+  95 |   const filteredProducts = useMemo(() => {  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\seller\SellerReviews.jsx
+  237:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  235 |
+  236 |   useEffect(() => {
+> 237 |     loadReviews();
+      |     ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  238 |   }, [loadReviews]);
+  239 |
+  240 |   const handleStatusChange = (event) => {  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\seller\SellerStoreProfile.jsx
+  104:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  102 |
+  103 |   useEffect(() => {
+> 104 |     loadProfile();
+      |     ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  105 |   }, [loadProfile]);
+  106 |
+  107 |   const updateField = (field, value) => {  react-hooks/set-state-in-effect
+
+D:\Project\LUTech\frontend\src\pages\seller\SellerVerificationStatus.jsx
+  179:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  177 |
+  178 |   useEffect(() => {
+> 179 |     loadKyc();
+      |     ^^^^^^^ Avoid calling setState() directly within an effect
+  180 |   }, [loadKyc]);
+  181 |
+  182 |   const updateField = (field, value) => {  react-hooks/set-state-in-effect
+
+Γ£û 64 problems (64 errors, 0 warnings)
+

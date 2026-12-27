@@ -1,0 +1,6 @@
+﻿D:\Project\LUTech\docs\LUTech - API Design Document.md
+D:\Project\LUTech\docs\LUTech - Database Design Document.md
+D:\Project\LUTech\docs\maintenance\FILE_MOVE_DELETE_MAP.md
+D:\Project\LUTech\docs\maintenance\PROPOSED_PROJECT_STRUCTURE.md
+D:\Project\LUTech\docs\maintenance\REPOSITORY_AUDIT.md
+D:\Project\LUTech\docs\maintenance\SECURITY_AND_GIT_HYGIENE.md
