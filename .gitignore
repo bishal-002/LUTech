@@ -20,6 +20,13 @@ logs/
 backend/private_uploads/
 backend/storage/
 
+# NOTE: backend/public_uploads/ is intentionally NOT ignored.
+# Its currently tracked product media files must stay tracked until the
+# public-upload policy (repository vs. object storage) is reviewed separately.
+#
+# NOTE: removing a file from the index does not erase it from earlier commits.
+# Untracked secrets remain in Git history until a coordinated history rewrite.
+
 # Editor and OS
 .vscode/*
 !.vscode/extensions.json
