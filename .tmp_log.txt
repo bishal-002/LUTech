@@ -1,0 +1,33 @@
+﻿839230f --
+4ec4091 --
+a7354f4 --
+32e323a --
+commit 839230f14dca4a3428005a9fb27027eef7255822
+Author: bishal-002 <bdhar262@gmail.com>
+Date:   Sat Dec 26 23:07:21 2026 +0600
+
+    --
+
+ docs/maintenance/FILE_MOVE_DELETE_MAP.md | 68 +++++++++++++++++++++-----------
+ docs/maintenance/REPOSITORY_AUDIT.md     | 15 +++----
+ 2 files changed, 54 insertions(+), 29 deletions(-)
+
+commit 4ec4091852bdcfe24af0d57c3862d19dac9da4b6
+Author: bishal-002 <bdhar262@gmail.com>
+Date:   Sat Dec 26 22:19:29 2026 +0600
+
+    --
+
+ docs/maintenance/FILE_MOVE_DELETE_MAP.md       | 57 ++++++++++------
+ docs/maintenance/PROPOSED_PROJECT_STRUCTURE.md |  9 +--
+ docs/maintenance/SECURITY_AND_GIT_HYGIENE.md   | 91 ++++++++++++++------------
+ 3 files changed, 90 insertions(+), 67 deletions(-)
+
+commit a7354f4e813474d7f2ceca0001e43a6a28c691f4
+Author: bishal-002 <bdhar262@gmail.com>
+Date:   Sat Dec 26 20:18:58 2026 +0600
+
+    --
+
+ docs/maintenance/PROPOSED_PROJECT_STRUCTURE.md | 55 ++++++--------------------
+ 1 file changed, 11 insertions(+), 44 deletions(-)

@@ -1,0 +1,24 @@
+﻿4: Scope: tracked files, on-disk directories, import/require graph, route registrations, storage paths, `.gitignore` state.
+14: | Total tracked files (`git ls-files`) | 3,211 |
+15: | Tracked files inside `node_modules` | 2,941 (all under `backend/node_modules/`) |
+16: | Tracked application / config / docs files | 270 |
+17: | On-disk files in `backend/private_uploads/` | 1 tracked (`product-proofs/...jpg`); `seller-kyc/` folder exists, empty |
+18: | On-disk files in `backend/public_uploads/` | 12 tracked (11 images in `products/images/`, 1 video in `products/videos/`) |
+20: | Working tree state at audit time | Clean (no untracked files) |
+22: ### Tracked files per directory
+24: | Directory | Tracked files |
+45: | `frontend/src/routes/` | 0 (empty folder on disk, not tracked) |
+48: The 270 tracked non-dependency files include 8 repository-root artifacts, `README.md`, `.gitignore`, `backend/.env`, `frontend/.env`, both `package.json` and both `package-lock.json` files, and the 4 audit documents under `docs/maintenance/`.
+67: │   ├── .env                        (tracked)
+84: │   └── node_modules/      (2,941 files tracked in Git)
+90: ├── .env                        (tracked)
+231: ### Components (17 tracked)
+243: `src/routes/` is an empty directory on disk and is not tracked by Git. Routing currently lives only in `App.jsx`.
+259: | `backend/.env` | Runtime secrets and config for the API | Tracked in Git, must be untracked |
+260: | `frontend/.env` | `VITE_API_URL` for the SPA | Tracked in Git, must be untracked |
+262: | `backend/package-lock.json` | Locked dependency tree | Tracked |
+264: | `frontend/package-lock.json` | Locked dependency tree | Tracked |
+283: 1. **Dependencies committed:** 2,941 files under `backend/node_modules/` are tracked. Clones carry the full dependency tree and install state is not reproducible from the lockfile alone.
+284: 2. **Secrets committed:** `backend/.env` and `frontend/.env` are tracked and contain live configuration names listed above.
+286: 4. **User media committed:** 13 files under `backend/private_uploads/` and `backend/public_uploads/` are tracked, including a product-verification proof image in a private directory.
+310: | `backend/private_uploads/seller-kyc/6b02902f18dfecb2d70a0e8c/` | Empty directory on disk, not tracked. Runtime-created or leftover. |

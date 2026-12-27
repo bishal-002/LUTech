@@ -1,0 +1,6 @@
+﻿
+!! frontend/build-verify.log
+!! frontend/dist/
+!! frontend/node_modules/
+
+

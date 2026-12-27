@@ -1,0 +1,10 @@
+﻿backend/controllers/productUploadController.js:21:  const configuredUrl = process.env.PUBLIC_API_URL;
+backend/scripts/createAdmin.js:52:        "ADMIN_EMAIL must belong to an authorized official email domain. Configure ADMIN_ALLOWED_EMAIL_DOMAINS first."
+backend/services/adminPolicyService.js:4:      String(process.env.ADMIN_ALLOWED_EMAIL_DOMAINS || "")
+backend/services/adminSecurityService.js:19:  const configuredKey = process.env.ADMIN_2FA_ENCRYPTION_KEY;
+backend/services/adminSecurityService.js:23:      "ADMIN_2FA_ENCRYPTION_KEY is not configured."
+backend/services/adminSecurityService.js:37:      "ADMIN_2FA_ENCRYPTION_KEY must decode to exactly 32 bytes."
+backend/services/productStorageService.js:10:  process.env.PRODUCT_PUBLIC_STORAGE_DIR ||
+backend/services/productStorageService.js:15:  process.env.PRODUCT_PRIVATE_STORAGE_DIR ||
+backend/services/sellerKycStorageService.js:10:  process.env.KYC_PRIVATE_STORAGE_DIR ||
+backend/services/walletReceiptStorageService.js:13:  process.env.WALLET_RECEIPT_STORAGE_DIR ||

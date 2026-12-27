@@ -1,0 +1,62 @@
+﻿commit 839230f14dca4a3428005a9fb27027eef7255822
+Author: bishal-002 <bdhar262@gmail.com>
+Date:   Sat Dec 26 23:07:21 2026 +0600
+
+    --
+
+diff --git a/docs/maintenance/REPOSITORY_AUDIT.md b/docs/maintenance/REPOSITORY_AUDIT.md
+index 3618f82..34a9d54 100644
+--- a/docs/maintenance/REPOSITORY_AUDIT.md
++++ b/docs/maintenance/REPOSITORY_AUDIT.md
+@@ -11,9 +11,9 @@ This document is descriptive only. No repository files were changed.
+ 
+ | Metric | Count |
+ |--------|-------|
+-| Total tracked files (`git ls-files`) | 3,207 |
++| Total tracked files (`git ls-files`) | 3,211 |
+ | Tracked files inside `node_modules` | 2,941 (all under `backend/node_modules/`) |
+-| Tracked application / config / docs files | 266 |
++| Tracked application / config / docs files | 270 |
+ | On-disk files in `backend/private_uploads/` | 1 tracked (`product-proofs/...jpg`); `seller-kyc/` folder exists, empty |
+ | On-disk files in `backend/public_uploads/` | 12 tracked (11 images in `products/images/`, 1 video in `products/videos/`) |
+ | Ignored paths reported by Git | 3: `frontend/build-verify.log`, `frontend/dist/`, `frontend/node_modules/` |
+@@ -43,9 +43,9 @@ This document is descriptive only. No repository files were changed.
+ | `frontend/src/context/` | 1 |
+ | `frontend/src/assets/` | 9 |
+ | `frontend/src/routes/` | 0 (empty folder on disk, not tracked) |
+-| `docs/` | 2 |
++| `docs/` | 6 (2 design docs + 4 maintenance audit docs) |
+ 
+-The 266 tracked non-dependency files include 8 repository-root artifacts, `README.md`, `.gitignore`, `backend/.env`, `frontend/.env`, both `package.json` and both `package-lock.json` files.
++The 270 tracked non-dependency files include 8 repository-root artifacts, `README.md`, `.gitignore`, `backend/.env`, `frontend/.env`, both `package.json` and both `package-lock.json` files, and the 4 audit documents under `docs/maintenance/`.
+ 
+ ---
+ 
+@@ -75,7 +75,7 @@ LUTech/
+ Γöé   Γö£ΓöÇΓöÇ jobs/          (1 file)
+ Γöé   Γö£ΓöÇΓöÇ middleware/    (10 files)
+ Γöé   Γö£ΓöÇΓöÇ models/        (21 files)
+-Γöé   Γö£ΓöÇΓöÇ routes/        (28 files)
++Γöé   Γö£ΓöÇΓöÇ routes/        (28 files, all 28 mounted in server.js)
+ Γöé   Γö£ΓöÇΓöÇ scripts/       (16 .js files + finalSummary.txt)
+ Γöé   Γö£ΓöÇΓöÇ services/      (16 files)
+ Γöé   Γö£ΓöÇΓöÇ utils/         (1 file)
+@@ -84,7 +84,8 @@ LUTech/
+ Γöé   ΓööΓöÇΓöÇ node_modules/      (2,941 files tracked in Git)
+ Γö£ΓöÇΓöÇ docs/
+ Γöé   Γö£ΓöÇΓöÇ LUTech - API Design Document.md
+-Γöé   ΓööΓöÇΓöÇ LUTech - Database Design Document.md
++Γöé   Γö£ΓöÇΓöÇ LUTech - Database Design Document.md
++Γöé   ΓööΓöÇΓöÇ maintenance/       (4 audit documents)
+ ΓööΓöÇΓöÇ frontend/
+     Γö£ΓöÇΓöÇ .env                        (tracked)
+     Γö£ΓöÇΓöÇ .gitignore
+@@ -120,7 +121,7 @@ Stack: Node.js (CommonJS, `"type": "commonjs"`), Express 5, Mongoose 9, MongoDB
+ 2. forces DNS resolvers to 8.8.8.8 / 8.8.4.4;
+ 3. connects MongoDB via `./config/db`;
+ 4. starts the warranty reminder scheduler (`./jobs/warrantyReminderJob`);
+-5. mounts 34 routers on `/api/...`;
++5. mounts 28 routers on `/api/...`;
+ 6. defines `/` and `/api/health`;
+ 7. registers a JSON 404 handler and a global error handler;
+ 8. listens on `process.env.PORT || 5000`;

@@ -1,0 +1,7 @@
+﻿docs/maintenance/FILE_MOVE_DELETE_MAP.md:281:Every tracked file is assigned to exactly one bucket. The tracked total is 3,211 (3,207 at audit time plus the 4 maintenance documents committed under `docs/maintenance/`). `CREATE` is listed separately because new files are not part of the tracked-file total.
+docs/maintenance/FILE_MOVE_DELETE_MAP.md:291:| **Total** | **3,211** | 214 + 2,944 + 18 + 3 + 15 + 17 |
+docs/maintenance/FILE_MOVE_DELETE_MAP.md:327:| **Sum** | **3,211** |
+docs/maintenance/FILE_MOVE_DELETE_MAP.md:328:| Verified total tracked files | 3,211 (matches `REPOSITORY_AUDIT.md` section 1) |
+docs/maintenance/REPOSITORY_AUDIT.md:14:| Total tracked files (`git ls-files`) | 3,211 |
+docs/maintenance/REPOSITORY_AUDIT.md:16:| Tracked application / config / docs files | 270 |
+docs/maintenance/REPOSITORY_AUDIT.md:48:The 270 tracked non-dependency files include 8 repository-root artifacts, `README.md`, `.gitignore`, `backend/.env`, `frontend/.env`, both `package.json` and both `package-lock.json` files, and the 4 audit documents under `docs/maintenance/`.
