@@ -6,22 +6,22 @@ dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
 // Load environment variables from backend/.env.
 require("dotenv").config({
-  path: path.resolve(__dirname, "../.env"),
+  path: path.resolve(__dirname, "../../.env"),
 });
 
 const mongoose = require("mongoose");
 
-const connectDB = require("../config/db");
-const User = require("../models/User");
-const AdminProfile = require("../models/AdminProfile");
+const connectDB = require("../../config/db");
+const User = require("../../models/User");
+const AdminProfile = require("../../models/AdminProfile");
 
 const {
   getDefaultPermissions,
-} = require("../config/adminPermissions");
+} = require("../../config/adminPermissions");
 
 const {
   isAllowedAdminEmail,
-} = require("../services/adminPolicyService");
+} = require("../../services/adminPolicyService");
 
 // ======================================================
 // BOOTSTRAP FIRST SUPER ADMIN
@@ -37,7 +37,7 @@ const bootstrapSuperAdmin = async () => {
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
   ) {
     throw new Error(
-      "Usage: node scripts/bootstrapSuperAdmin.js <admin-email>"
+      "Usage: node scripts/bootstrap/bootstrapSuperAdmin.js <admin-email>"
     );
   }
 

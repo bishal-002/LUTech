@@ -4,8 +4,8 @@ const dns = require("dns");
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
 const mongoose = require("mongoose");
-const connectDB = require("../config/db");
-const WalletTransaction = require("../models/WalletTransaction");
+const connectDB = require("../../config/db");
+const WalletTransaction = require("../../models/WalletTransaction");
 
 const INDEX_NAME = "unique_wallet_purchase_transaction";
 

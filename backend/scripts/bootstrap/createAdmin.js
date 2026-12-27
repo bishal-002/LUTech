@@ -6,11 +6,11 @@ dns.setServers(["8.8.8.8", "1.1.1.1"]);
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 
-const User = require("../models/User");
+const User = require("../../models/User");
 
 const {
   isAllowedAdminEmail,
-} = require("../services/adminPolicyService");
+} = require("../../services/adminPolicyService");
 
 const createAdmin = async () => {
   try {

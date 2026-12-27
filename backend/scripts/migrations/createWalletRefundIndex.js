@@ -4,7 +4,7 @@ const dns = require("dns");
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
 const mongoose = require("mongoose");
-const connectDB = require("../config/db");
+const connectDB = require("../../config/db");
 
 const INDEX_NAME = "unique_wallet_refund_credit";
 

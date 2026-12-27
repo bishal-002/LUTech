@@ -1,16 +1,16 @@
 require("dotenv").config();
 
 const mongoose = require("mongoose");
-const connectDB = require("../config/db");
+const connectDB = require("../../config/db");
 
-const User = require("../models/User");
-const Wallet = require("../models/Wallet");
-const WalletTransaction = require("../models/WalletTransaction");
+const User = require("../../models/User");
+const Wallet = require("../../models/Wallet");
+const WalletTransaction = require("../../models/WalletTransaction");
 
 const {
   parseMoneyToPoisha,
   poishaToMoney,
-} = require("../services/walletMoneyService");
+} = require("../../services/walletMoneyService");
 
 // ---------------------------------------------------------------------------
 // NOTE ON SCOPE

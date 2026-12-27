@@ -1,21 +1,21 @@
 require("dotenv").config();
 
 const mongoose = require("mongoose");
-const connectDB = require("../config/db");
+const connectDB = require("../../config/db");
 
-const User = require("../models/User");
-const Wallet = require("../models/Wallet");
-const WalletTransaction = require("../models/WalletTransaction");
-const Product = require("../models/Product");
-const Cart = require("../models/Cart");
-const Order = require("../models/Order");
-const Brand = require("../models/Brand");
-const Category = require("../models/Category");
-const PlatformSettings = require("../models/PlatformSettings");
+const User = require("../../models/User");
+const Wallet = require("../../models/Wallet");
+const WalletTransaction = require("../../models/WalletTransaction");
+const Product = require("../../models/Product");
+const Cart = require("../../models/Cart");
+const Order = require("../../models/Order");
+const Brand = require("../../models/Brand");
+const Category = require("../../models/Category");
+const PlatformSettings = require("../../models/PlatformSettings");
 
 const {
   createCustomerOrder,
-} = require("../controllers/checkoutController");
+} = require("../../controllers/checkoutController");
 
 // ---------------------------------------------------------------------------
 // SCOPE

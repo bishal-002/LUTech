@@ -5,12 +5,12 @@ const dns = require("dns");
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
 const mongoose = require("mongoose");
-const connectDB = require("../config/db");
+const connectDB = require("../../config/db");
 
-const Review = require("../models/Review");
-const Product = require("../models/Product");
-const User = require("../models/User");
-const Order = require("../models/Order");
+const Review = require("../../models/Review");
+const Product = require("../../models/Product");
+const User = require("../../models/User");
+const Order = require("../../models/Order");
 
 const run = async () => {
   try {

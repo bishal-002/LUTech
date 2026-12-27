@@ -7,13 +7,13 @@ const dns = require("dns");
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
 const mongoose = require("mongoose");
-const connectDB = require("../config/db");
+const connectDB = require("../../config/db");
 
-const Dispute = require("../models/Dispute");
-const Refund = require("../models/Refund");
-const SellerRecovery = require("../models/SellerRecovery");
-const Payout = require("../models/Payout");
-const WalletTransaction = require("../models/WalletTransaction");
+const Dispute = require("../../models/Dispute");
+const Refund = require("../../models/Refund");
+const SellerRecovery = require("../../models/SellerRecovery");
+const Payout = require("../../models/Payout");
+const WalletTransaction = require("../../models/WalletTransaction");
 
 const run = async () => {
   try {

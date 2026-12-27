@@ -5,13 +5,13 @@ const path = require("path");
 const files = [
   "controllers/checkoutController.js",
   "models/WalletTransaction.js",
-  "scripts/createWalletPurchaseIndex.js",
+  "scripts/migrations/createWalletPurchaseIndex.js",
 ];
 
 let ok = true;
 
 for (const file of files) {
-  const fullPath = path.join(__dirname, "..", file);
+  const fullPath = path.join(__dirname, "..", "..", file);
   try {
     const resolved = require.resolve(fullPath);
     delete require.cache[resolved];
