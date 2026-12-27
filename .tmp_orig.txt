@@ -1,4 +1,0 @@
-﻿14: | Total tracked files (`git ls-files`) | 3,207 |
-16: | Tracked application / config / docs files | 266 |
-46: | `docs/` | 2 |
-48: The 266 tracked non-dependency files include 8 repository-root artifacts, `README.md`, `.gitignore`, `backend/.env`, `frontend/.env`, both `package.json` and both `package-lock.json` files.

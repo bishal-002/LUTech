@@ -1,4 +1,0 @@
-﻿FILE_MOVE_DELETE_MAP.md:42: | `backend/server.js` | `backend/server.js` | `KEEP` | Application startup entry point. Retained by design | `package.json` scripts `start`/`dev` invoke it. Mounting order of 28 routers is order-sensitive |
-FILE_MOVE_DELETE_MAP.md:71: | `backend/routes/*.js` (28 files) | `backend/routes/` | `KEEP` | All 28 are required by `server.js`. None is unused | Flat directory retained. Mount order in `server.js` matters: specific `/api/admin/*` and `/api/seller/*` prefixes are mounted before the general routers |
-FILE_MOVE_DELETE_MAP.md:281: Every tracked file is assigned to exactly one bucket. The tracked total is 3,211 (3,207 at audit time plus the 4 maintenance documents committed under `docs/maintenance/`). `CREATE` is listed separately because new files are not part of the tracked-file total.
-REPOSITORY_AUDIT.md:124: 5. mounts 28 routers on `/api/...`;

@@ -1,8 +1,0 @@
-﻿32e323a 2026-12-26 19:45:53 +0600 --
-
- docs/maintenance/FILE_MOVE_DELETE_MAP.md       | 299 ++++++++++++++++++++++++
- docs/maintenance/PROPOSED_PROJECT_STRUCTURE.md | 246 +++++++++++++++++++
- docs/maintenance/REPOSITORY_AUDIT.md           | 311 +++++++++++++++++++++++++
- docs/maintenance/SECURITY_AND_GIT_HYGIENE.md   | 281 ++++++++++++++++++++++
- 4 files changed, 1137 insertions(+)
-PARENT=3207 COMMIT=3211
