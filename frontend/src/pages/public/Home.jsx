@@ -7,14 +7,14 @@ import Footer from "../../components/Footer";
 import ProductCard from "../../components/ProductCard";
 import { getProducts } from "../../services/productService";
 
-import heroBanner from "../../assets/hero-banner.png";
+import heroBanner from "../../assets/banners/hero-banner.png";
 import laptopImage from "../../assets/categories/laptops.webp";
 import mobileImage from "../../assets/categories/mobiles.webp";
 import audioImage from "../../assets/categories/audio.webp";
 import watchImage from "../../assets/categories/watches.webp";
 import gamingImage from "../../assets/categories/gaming.webp";
 import accessoriesImage from "../../assets/categories/accessories.webp";
-import finalShoppingBanner from "../../assets/final-shopping-banner.png";
+import finalShoppingBanner from "../../assets/banners/final-shopping-banner.png";
 
 import HomeCatalogs from "../../components/public/HomeCatalogs";
 
