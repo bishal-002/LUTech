@@ -1,8 +1,0 @@
-﻿
-@@ -16,6 +16,8 @@ import gamingImage from "../../assets/categories/gaming.webp";
- import accessoriesImage from "../../assets/categories/accessories.webp";
-@@ -344,79 +346,8 @@ function Home() {
--              {categories.map((category) => (
-+        {/* Dynamic Categories and Brands */}
-
-
