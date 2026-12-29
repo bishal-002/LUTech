@@ -1,5 +1,9 @@
 # LUTech - API Design Document
 
+> **Historical document (Phase 1 MVP).** This file describes the early MVP API scope (products, users, cart only) and is **not current behavior**. The implemented API has 28 routers and 156 route definitions; see the current [API Reference](API_REFERENCE.md) and the [API error handling](ERROR_HANDLING.md) / [pagination and validation](PAGINATION_FILTERING_VALIDATION.md) documents. The original Phase 1 text is preserved below unchanged.
+
+---
+
 ## 1. Overview
 
 This document defines the REST API endpoints used by the LUTech e-commerce platform.
