@@ -241,6 +241,12 @@ const loginUser = async (req, res) => {
     const email = normalizeEmail(req.body.email);
     const { password } = req.body;
 
+    if (email.length > 254) {
+      return res.status(400).json({
+        message: "Email address must not exceed 254 characters.",
+      });
+    }
+
     if (!email || !password) {
       return res.status(400).json({
         message: "Email and password are required.",

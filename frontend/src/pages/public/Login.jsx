@@ -143,6 +143,7 @@ function Login() {
             placeholder="you@example.com"
             value={formData.email}
             onChange={handleChange}
+            maxLength={254}
             required
             disabled={loading}
             className="w-full rounded-lg border border-[#E5E9E5] bg-[#F9FAF9] px-4 py-3 text-sm text-[#20332B] outline-none transition placeholder:text-[#A0AAA3] focus:border-[#1A2E26] focus:bg-white focus:ring-4 focus:ring-[#1A2E26]/10 disabled:opacity-60"
