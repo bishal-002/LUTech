@@ -1,5 +1,7 @@
 # LUTech — Remaining Models (Catalog, Admin, KYC, Platform, Jobs)
 
+Contains 9 registered Mongoose models (Brand, Category, Device, AdminProfile, AuditLog, PlatformSettings, WarrantyReminder, SellerApplication, Payout) plus the `ProductCompatibility` embedded schema, which is not a collection on its own.
+
 ## Catalog models
 
 ### Brand (`brands`)

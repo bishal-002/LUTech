@@ -7,7 +7,7 @@ Verified from the repository directory tree.
 | Path | Purpose |
 |------|---------|
 | `README.md` | Project entry point (rewritten, UTF-8) |
-| `.gitignore` | Repository-level ignore rules (all lines currently commented out) |
+| `.gitignore` | Active repository-level ignore rules: `node_modules/` (and `**/node_modules/`), environment files `.env` / `.env.*` with a `!.env.example` exception, build output (`dist/`, `build/`, `dist-ssr/`), logs (`*.log`, `logs/`), private uploads (`backend/private_uploads/`, `backend/storage/`), and editor/OS artifacts (`.vscode/*` keeping `extensions.json`, `.idea/`, `.DS_Store`, `*.suo`, `*.ntvs*`, `*.njsproj`, `*.sln`, `*.sw?`). `backend/public_uploads/` is intentionally not ignored so the currently tracked product media stays tracked pending the upload-policy decision |
 | `backend/` | Express API (CommonJS, Node.js) |
 | `frontend/` | React SPA (Vite, ESM) |
 | `docs/` | Documentation |
@@ -22,15 +22,15 @@ Verified from the repository directory tree.
 | `config/` | `db.js`, `adminPermissions.js` |
 | `controllers/` | 33 controller modules |
 | `routes/` | 28 route modules |
-| `models/` | 21 Mongoose model files |
+| `models/` | 21 model files: 20 registered Mongoose models; `ProductCompatibility.js` exports only an embedded schema used inside `Product` |
 | `services/` | 16 service modules |
 | `middleware/` | 10 middleware modules |
 | `jobs/` | `warrantyReminderJob.js` |
 | `utils/` | `sendEmail.js` |
 | `scripts/bootstrap/` | `bootstrapSuperAdmin.js`, `createAdmin.js` |
 | `scripts/migrations/` | 7 migration scripts (indexes and data migrations) |
-| `scripts/diagnostics/` | `mongoCheck.js`, `syntaxCheck.js`, `testConnection.js`, `returnShape.js` |
-| `scripts/probes/` | `driverProbe.js`, `returnShape.js` |
+| `scripts/diagnostics/` | `mongoCheck.js`, `syntaxCheck.js`, `testConnection.js` (all read-only) |
+| `scripts/probes/` | `driverProbe.js`, `returnShape.js` (both write-capable) |
 | `tests/unit/` | `checkout.test.js` |
 | `tests/integration/` | `checkoutController.integration.test.js` |
 | `tests/e2e/` | `controller.e2e.test.js` |

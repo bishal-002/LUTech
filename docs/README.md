@@ -37,7 +37,7 @@ Documentation index for the LUTech project. Every page describes implemented beh
 
 | Document | Purpose |
 |----------|---------|
-| [MODELS.md](database/MODELS.md) | All 21 Mongoose models and relationships |
+| [MODELS.md](database/MODELS.md) | 21 model files: 20 registered Mongoose models (collections) plus 1 embedded schema, and relationships |
 | [USER_MODEL.md](database/USER_MODEL.md) | `User` |
 | [PRODUCT_MODEL.md](database/PRODUCT_MODEL.md) | `Product` |
 | [WALLET_AND_DEPOSIT_MODELS.md](database/WALLET_AND_DEPOSIT_MODELS.md) | `Wallet`, `WalletDeposit`, `WalletTransaction` |
@@ -52,7 +52,7 @@ Documentation index for the LUTech project. Every page describes implemented beh
 | [PROJECT_STRUCTURE.md](development/PROJECT_STRUCTURE.md) | Repository layout |
 | [SCRIPTS_AND_TESTS.md](development/SCRIPTS_AND_TESTS.md) | Scripts, tests, safe execution conditions |
 | [MIGRATIONS.md](development/MIGRATIONS.md) | Migration scripts |
-| [DIAGNOSTICS_AND_PROBES.md](development/DIAGNOSTICS_AND_PROBES.md) | Read-only diagnostic scripts |
+| [DIAGNOSTICS_AND_PROBES.md](development/DIAGNOSTICS_AND_PROBES.md) | Read-only diagnostics and write-capable probes |
 | [CODE_CONVENTIONS.md](development/CODE_CONVENTIONS.md) | Conventions from the existing code |
 | [CONTRIBUTION_WORKFLOW.md](development/CONTRIBUTION_WORKFLOW.md) | Safe contribution and Git hygiene |
 

@@ -1,6 +1,6 @@
 # LUTech - Database Design Document
 
-> **Historical document (Phase 1 MVP).** This file describes the early three-collection MVP schema (users, products, carts) and is **not current behavior**. The implemented database has 21 Mongoose models; see the current [model inventory](MODELS.md) and per-model pages. The original Phase 1 text is preserved below unchanged.
+> **Historical document (Phase 1 MVP).** This file describes the early three-collection MVP schema (users, products, carts) and is **not current behavior**. The implemented database has 20 registered Mongoose models (collections) across 21 files in `backend/models/`; see the current [model inventory](MODELS.md) and per-model pages. The original Phase 1 text is preserved below unchanged.
 
 ---
 

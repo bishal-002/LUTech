@@ -1,38 +1,49 @@
 # LUTech — Mongoose Models
 
-Verified from `backend/models/*.js`. The application has **21 Mongoose models** mapping to 21 MongoDB collections.
+Verified from `backend/models/*.js`, counting actual `mongoose.model(...)` registrations. The `backend/models/` directory contains **21 schema files**, which register **20 Mongoose models** and therefore **20 MongoDB collections**. `ProductCompatibility.js` is an embedded schema, not a model.
 
-## 1. Complete model inventory
+| Category | Count |
+|----------|-------|
+| Schema/model files in `backend/models/` | 21 |
+| Registered Mongoose models (collections) | 20 |
+| Embedded-only schema file (`ProductCompatibility.js`, used inside `Product`) | 1 |
 
-| File | Collection | Primary references |
-|------|------------|--------------------|
-| `User.js` | `users` | self-referential via `sellerId` / `customerId` in many models |
-| `Product.js` | `products` | `Brand`, `Category`, `User` (sellerId) |
-| `Order.js` | `orders` | `User` (customerId, sellerId, refusalRecordedBy), `Product` |
-| `Review.js` | `reviews` | `User` (customerId, sellerId), `Product`, `Order` |
-| `Cart.js` | `carts` | `User` (userId), `Product` (productId) |
-| `Wallet.js` | `wallets` | `User` (customerId) |
-| `WalletDeposit.js` | `walletdeposits` | `User` (customerId), `Wallet` (walletId) |
-| `WalletTransaction.js` | `wallettransactions` | `Wallet` (walletId), `User` (customerId, performedBy) |
-| `Payout.js` | `payouts` | `Order`, `User` (sellerId, customerId, processedBy) |
-| `Refund.js` | `refunds` | `Dispute`, `Order`, `User`, `Wallet`, `WalletTransaction` |
-| `Dispute.js` | `disputes` | `Order`, `User` (customerId, sellerId), `Product`, `Refund` |
-| `SellerRecovery.js` | `sellerrecoveries` | `Refund`, `User` (sellerId), `Order`, `Payout` |
-| `SellerApplication.js` | `sellerapplications` | `User` (userId) |
-| `AdminProfile.js` | `adminprofiles` | `User` (userId) |
-| `AuditLog.js` | `auditlogs` | `User` (adminId, actorId) |
-| `PlatformSettings.js` | `platformsettings` | `User` (updatedBy), `Brand` (masterBrands) |
-| `Category.js` | `categories` | self-reference via `parentCategory` |
-| `Brand.js` | `brands` | (none) |
-| `Device.js` | `devices` | (none) |
-| `ProductCompatibility.js` | `productcompatibilities` | `Device` |
-| `WarrantyReminder.js` | `warrantyreminders` | `Order`, `User` (customerId) |
+## 1. Registered models and collections (20)
 
-**Model count: 21.**
+| File | Model | Collection | Primary references |
+|------|-------|------------|--------------------|
+| `User.js` | `User` | `users` | self-referential via `sellerId` / `customerId` in many models |
+| `Product.js` | `Product` | `products` | `Brand`, `Category`, `User` (sellerId) |
+| `Order.js` | `Order` | `orders` | `User` (customerId, sellerId, refusalRecordedBy), `Product` |
+| `Review.js` | `Review` | `reviews` | `User` (customerId, sellerId), `Product`, `Order` |
+| `Cart.js` | `Cart` | `carts` | `User` (userId), `Product` (productId) |
+| `Wallet.js` | `Wallet` | `wallets` | `User` (customerId) |
+| `WalletDeposit.js` | `WalletDeposit` | `walletdeposits` | `User` (customerId), `Wallet` (walletId) |
+| `WalletTransaction.js` | `WalletTransaction` | `wallettransactions` | `Wallet` (walletId), `User` (customerId, performedBy) |
+| `Payout.js` | `Payout` | `payouts` | `Order`, `User` (sellerId, customerId, processedBy) |
+| `Refund.js` | `Refund` | `refunds` | `Dispute`, `Order`, `User`, `Wallet`, `WalletTransaction` |
+| `Dispute.js` | `Dispute` | `disputes` | `Order`, `User` (customerId, sellerId), `Product`, `Refund` |
+| `SellerRecovery.js` | `SellerRecovery` | `sellerrecoveries` | `Refund`, `User` (sellerId), `Order`, `Payout` |
+| `SellerApplication.js` | `SellerApplication` | `sellerapplications` | `User` (userId) |
+| `AdminProfile.js` | `AdminProfile` | `adminprofiles` | `User` (userId) |
+| `AuditLog.js` | `AuditLog` | `auditlogs` | `User` (adminId, actorId) |
+| `PlatformSettings.js` | `PlatformSettings` | `platformsettings` | `User` (updatedBy), `Brand` (masterBrands) |
+| `Category.js` | `Category` | `categories` | self-reference via `parentCategory` |
+| `Brand.js` | `Brand` | `brands` | (none) |
+| `Device.js` | `Device` | `devices` | (none) |
+| `WarrantyReminder.js` | `WarrantyReminder` | `warrantyreminders` | `Order`, `User` (customerId) |
 
-`ProductCompatibility.js` exports a bare Mongoose schema (used embedded inside `Product`); `WarrantyReminder.js` exports its model as named export plus the model.
+**Registered model / collection count: 20.**
 
-## 2. Relationships by domain
+## 2. Embedded schemas and non-model exports
+
+| File | Export | Used by | Not a collection because |
+|------|--------|---------|--------------------------|
+| `ProductCompatibility.js` | `productCompatibilitySchema` (bare Mongoose schema) | Embedded in `Product.compatibility` | No `mongoose.model(...)` call; no separate collection is registered for it |
+
+`AuditLog.js` exports an object (`{ AuditLog, AUDIT_ACTIONS, AUDIT_TARGET_TYPES, NOTE_REQUIRED_ACTIONS }`) rather than the model directly; `Dispute.js` and `Review.js` attach static constants to the exported model. None of these change the collection count.
+
+## 3. Relationships by domain
 
 | Domain | Relationship | Type |
 |--------|--------------|------|

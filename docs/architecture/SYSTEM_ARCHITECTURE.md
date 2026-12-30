@@ -9,8 +9,8 @@ LUTech is a MERN-stack e-commerce marketplace for technology products with three
 ```text
 React 19 SPA (Vite)                Express 5 API                  MongoDB 6+
 frontend/                          backend/                       (local or Atlas)
-  src/App.jsx  routes  <---------->  server.js 28 routers  <------>  Mongoose 9 models
-  services/* via axiosClient         controllers -> services        21 collections
+  src/App.jsx  routes  <---------->  server.js 28 routers  <------>  20 Mongoose models
+  services/* via axiosClient         controllers -> services        20 collections
   AuthContext (localStorage JWT)     JWT auth middleware            file metadata in docs
   role-guard components              multer memory -> disk storage
                                    public_uploads/ private_uploads/
@@ -26,7 +26,7 @@ The frontend is a single-page application. It never talks to MongoDB directly; e
 | Routers | `backend/routes/*.js` (28 files) | Mount controller handlers behind auth/permission middleware |
 | Controllers | `backend/controllers/*.js` (33 files) | Request validation and response shaping; some business logic (e.g. `walletController` inline bank-account encryption) |
 | Services | `backend/services/*.js` (16 files) | Domain logic: encryption, payouts, storage, notifications, KYC, metrics, platform settings |
-| Models | `backend/models/*.js` (21 files) | Mongoose schemas, validation, indexes |
+| Models | `backend/models/*.js` (21 files: 20 registered Mongoose models plus `ProductCompatibility.js`, an embedded schema used inside `Product`) | Mongoose schemas, validation, indexes |
 | Middleware | `backend/middleware/*.js` (10 files) | JWT auth, role gates, admin permissions, upload handling, product/compatibility validation, admin login alerts, admin-target email checks |
 | Jobs | `backend/jobs/warrantyReminderJob.js` | In-process scheduler for warranty reminders |
 | Utils | `backend/utils/sendEmail.js` | Shared Nodemailer helper |

@@ -52,7 +52,7 @@ LUTech/
 │   ├── config/               db.js, adminPermissions.js
 │   ├── controllers/          33 controller modules
 │   ├── routes/               28 route modules
-│   ├── models/               21 Mongoose models
+│   ├── models/               21 model files (20 registered models + 1 embedded schema)
 │   ├── services/             16 service modules
 │   ├── middleware/           10 middleware modules
 │   ├── jobs/                 warrantyReminderJob.js

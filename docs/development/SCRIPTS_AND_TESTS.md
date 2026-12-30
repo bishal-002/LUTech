@@ -10,7 +10,7 @@ backend/scripts/migrations/       createDisputeRefundIndexes.js, createReviewInd
                                   createWalletPurchaseIndex.js, createWalletRefundIndex.js,
                                   migrateAdminFullName.js, migrateAdminIntegrations.js,
                                   migratePayoutDetails.js
-backend/scripts/diagnostics/      mongoCheck.js, syntaxCheck.js, testConnection.js, returnShape.js
+backend/scripts/diagnostics/      mongoCheck.js, syntaxCheck.js, testConnection.js
 backend/scripts/probes/           driverProbe.js, returnShape.js
 backend/tests/unit/               checkout.test.js
 backend/tests/integration/        checkoutController.integration.test.js
@@ -30,10 +30,10 @@ There is no `npm test` script in `backend/package.json`; tests are run manually 
 
 | Script | Purpose | Safe execution conditions |
 |--------|---------|---------------------------|
-| `createDisputeRefundIndexes.js` | Creates workflow indexes on Dispute, Refund, SellerRecovery, Payout, WalletTransaction | Read-only against existing collections; creates missing indexes |
-| `createReviewIndexes.js` | Creates indexes on Review | Read-only index creation |
-| `createWalletPurchaseIndex.js` | Creates wallet purchase index | Read-only index creation |
-| `createWalletRefundIndex.js` | Creates wallet refund index | Read-only index creation |
+| `createDisputeRefundIndexes.js` | Creates workflow indexes on Dispute, Refund, SellerRecovery, Payout, WalletTransaction | Database-modifying: index creation changes database state (new/updated index metadata) even though it does not alter document contents. Production use requires verified backup + approval |
+| `createReviewIndexes.js` | Creates indexes on Review, Product, User, Order | Database-modifying: index creation. Same requirement |
+| `createWalletPurchaseIndex.js` | Creates the unique partial wallet purchase index on `wallettransactions`, after checking for existing duplicates | Database-modifying: index creation. Same requirement |
+| `createWalletRefundIndex.js` | Creates the unique partial wallet refund index on `wallettransactions`, after checking for existing duplicates | Database-modifying: index creation. Same requirement |
 | `migrateAdminFullName.js` | Data migration for admin full names | Writes to `users` — production use requires verified backup + approval |
 | `migrateAdminIntegrations.js` | Data migration for admin integrations | Writes data — production use requires verified backup + approval |
 | `migratePayoutDetails.js` | Data migration for payout details | Writes data — production use requires verified backup + approval |
@@ -42,19 +42,18 @@ There is no `npm test` script in `backend/package.json`; tests are run manually 
 
 | Script | Purpose | Safe execution conditions |
 |--------|---------|---------------------------|
-| `mongoCheck.js` | Read-only connection/capability probe | Read-only |
-| `syntaxCheck.js` | Module resolution check for key controllers/models/scripts | Read-only |
-| `testConnection.js` | Standalone DB probe (needs `mongodb` transitive dep) | Read-only |
-| `returnShape.js` | Read-only shape inspector | Read-only |
+| `mongoCheck.js` | Read-only connection/capability probe | Read-only (connect, list collections/indexes, aggregate) |
+| `syntaxCheck.js` | Module resolution check for key controllers/models/scripts | Read-only (no database connection) |
+| `testConnection.js` | Standalone DB probe (needs `mongodb` transitive dep) | Read-only (connect + close) |
 
 ## 5. `backend/scripts/probes/`
 
 | Script | Purpose | Safe execution conditions |
 |--------|---------|---------------------------|
-| `driverProbe.js` | MongoDB driver probe | Read-only |
-| `returnShape.js` | Shape inspector (diagnostics) | Read-only |
+| `driverProbe.js` | MongoDB driver probe checking `findOneAndUpdate` return shapes | **Write-capable**: may insert a temporary document in `wallettransactions`, apply `$set` updates, then delete it (or `$unset` the probe field on an existing document) |
+| `returnShape.js` | Verifies Mongoose `findOneAndUpdate` return shape and conditional-debit logic | **Write-capable**: inserts a temporary wallet document, applies `$inc` updates, then deletes it |
 
-All scripts in diagnostics and probes are **read-only** and may be run locally against a test database. `driverProbe.js` uses hard-coded DNS settings and depends on `mongodb` present only as a transitive Mongoose dependency.
+Diagnostics are **read-only**. Probes are **write-capable** and modify database documents while running. Never run the probes against production; run them only against a dedicated test database and confirm cleanup completes.
 
 ## 6. `backend/tests/` (manual execution)
 
@@ -75,7 +74,7 @@ Do not set `PHASE4_TEST_DB_NAME` to your production database name; the script ab
 
 ## 7. Write-capable items
 
-The following are **write-capable**: `createAdmin.js`, `bootstrapSuperAdmin.js`, all seven migrations, and any test that creates documents (`checkout.test.js`). Never run them against production without:
+The following are **write-capable**: `createAdmin.js`, `bootstrapSuperAdmin.js`, all seven migrations (four index-creation migrations modify index metadata; three data migrations modify documents), the two probes (`driverProbe.js`, `returnShape.js`), and any test that creates documents (`checkout.test.js`). Never run them against production without:
 
 1. A verified backup of the affected collections.
 2. A tested execution against a staging copy.
@@ -95,4 +94,4 @@ The following are **write-capable**: `createAdmin.js`, `bootstrapSuperAdmin.js`,
 - Do not commit secrets (`.env`, credentials, keys).
 - Do not force-push or rewrite shared history.
 - Stage only documentation changes unless authorized for code changes.
-- The root `.gitignore` currently has every rule commented out; be careful what you `git add`.
+- The root `.gitignore` has active rules for `node_modules/`, `.env`/`.env.*` (with `!.env.example`), build output, logs, `backend/private_uploads/`, and editor/OS artifacts. Note: `backend/public_uploads/` is intentionally not ignored, and ignore rules do not untrack files that are already tracked. Check `git status` before staging.
