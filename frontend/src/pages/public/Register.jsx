@@ -55,7 +55,9 @@ function Register() {
   };
 
   const validateForm = () => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const isValidEmail = (email) =>
+      email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
 
     if (
       !formData.name.trim() ||
@@ -75,7 +77,12 @@ function Register() {
       return false;
     }
 
-    if (!emailRegex.test(formData.email.trim())) {
+    if (formData.email.trim().length > 254) {
+      setError("Email address must not exceed 254 characters.");
+      return false;
+    }
+
+    if (!isValidEmail(formData.email.trim())) {
       setError("Please enter a valid email address.");
       return false;
     }
@@ -285,6 +292,7 @@ function Register() {
               placeholder="you@example.com"
               value={formData.email}
               onChange={handleChange}
+              maxLength={254}
               required
               className={inputClass}
             />

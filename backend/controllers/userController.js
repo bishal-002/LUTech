@@ -101,6 +101,12 @@ const registerUser = async (req, res) => {
     const email = normalizeEmail(req.body.email);
     const accountType = req.body.accountType || "customer";
 
+    if (email.length > 254) {
+      return res.status(400).json({
+        message: "Email address must not exceed 254 characters.",
+      });
+    }
+
     if (
       typeof name !== "string" ||
       !name.trim() ||
