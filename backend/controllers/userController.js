@@ -1732,6 +1732,18 @@ const applyToBecomeSeller = async (req, res) => {
       });
     }
 
+    if (storePhone.trim().length > 25) {
+      return res.status(400).json({
+        message: "Store phone must not exceed 25 characters.",
+      });
+    }
+
+    if (storeAddress.trim().length > 500) {
+      return res.status(400).json({
+        message: "Store address must not exceed 500 characters.",
+      });
+    }
+
     if (
       storeDescription !== undefined &&
       (
