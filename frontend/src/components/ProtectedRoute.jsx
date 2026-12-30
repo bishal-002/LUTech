@@ -9,7 +9,7 @@ function getRoleDestination(user) {
 
   if (user?.role === "seller") {
     const isApproved =
-      user.sellerStatus === "approved" ||
+      user.sellerStatus === "approved" &&
       user.verificationStatus === "approved";
 
     return isApproved ? "/seller/home" : "/seller/pending";

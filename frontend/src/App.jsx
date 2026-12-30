@@ -87,9 +87,11 @@ function getRoleDestination(user) {
   }
 
   if (user?.role === "seller") {
-    return user.sellerStatus === "approved"
-      ? "/seller/home"
-      : "/seller/pending";
+    const isApproved =
+      user.sellerStatus === "approved" &&
+      user.verificationStatus === "approved";
+
+    return isApproved ? "/seller/home" : "/seller/pending";
   }
 
   return "/";
@@ -149,7 +151,10 @@ function SellerPendingRoute() {
     return <Navigate to={getRoleDestination(user)} replace />;
   }
 
-  if (user.sellerStatus === "approved") {
+  if (
+    user.sellerStatus === "approved" &&
+    user.verificationStatus === "approved"
+  ) {
     return <Navigate to="/seller/home" replace />;
   }
 
