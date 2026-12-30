@@ -680,6 +680,7 @@ function SellerVerificationStatus() {
                 <Field
                   label="Legal business name"
                   required
+                  maxLength={160}
                   value={kyc.legalBusinessName}
                   onChange={(value) => updateField("legalBusinessName", value)}
                   placeholder="Registered business name"
@@ -688,6 +689,7 @@ function SellerVerificationStatus() {
 
               <Field
                 label="Trade license number"
+                maxLength={80}
                 value={kyc.tradeLicenseNumber}
                 onChange={(value) => updateField("tradeLicenseNumber", value)}
                 placeholder="Enter trade license number if applicable"
@@ -695,12 +697,14 @@ function SellerVerificationStatus() {
 
               <Field
                 label="TIN (optional)"
+                maxLength={30}
                 value={kyc.tinNumber}
                 onChange={(value) => updateField("tinNumber", value)}
               />
 
               <Field
                 label="BIN (optional)"
+                maxLength={30}
                 value={kyc.binNumber}
                 onChange={(value) => updateField("binNumber", value)}
               />
