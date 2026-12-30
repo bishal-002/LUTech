@@ -66,7 +66,12 @@ const statusLabels = {
   rejected: "Rejected",
 };
 
-function Field({ label, value, onChange, required, type = "text", placeholder }) {
+const isValidBdPhone = (value) => {
+  const normalized = String(value || "").replace(/[\s()-]/g, "");
+  return /^(?:\+8801|01)[3-9]\d{8}$/.test(normalized);
+};
+
+function Field({ label, value, onChange, required, type = "text", placeholder, maxLength }) {
   return (
     <label className="block">
       <span className="mb-2 block text-sm font-semibold text-[#25483E]">
@@ -77,6 +82,7 @@ function Field({ label, value, onChange, required, type = "text", placeholder })
         value={value ?? ""}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder || ""}
+        maxLength={maxLength}
         className="w-full rounded-xl border border-[#DCE7DF] bg-white px-4 py-3 text-sm text-[#173D36] outline-none transition focus:border-[#278263] focus:ring-2 focus:ring-[#278263]/10"
       />
     </label>
@@ -207,10 +213,32 @@ function SellerVerificationStatus() {
     }));
   };
 
+  const validatePhoneFields = () => {
+    const ownerPhone = String(kyc.ownerPhone || "").trim();
+    const warehousePhone = String(kyc.warehouseAddress?.phone || "").trim();
+
+    if (ownerPhone && !isValidBdPhone(ownerPhone)) {
+      setError("Provide a valid Bangladesh phone number.");
+      return false;
+    }
+
+    if (warehousePhone && !isValidBdPhone(warehousePhone)) {
+      setError("Provide a valid Bangladesh warehouse contact phone.");
+      return false;
+    }
+
+    return true;
+  };
+
   const saveDraft = async () => {
-    setSaving(true);
     setError("");
     setSuccess("");
+
+    if (!validatePhoneFields()) {
+      return;
+    }
+
+    setSaving(true);
 
     try {
       const payload = {
@@ -337,9 +365,14 @@ function SellerVerificationStatus() {
   };
 
   const sendOtp = async () => {
-    setSendingOtp(true);
     setError("");
     setSuccess("");
+
+    if (!validatePhoneFields()) {
+      return;
+    }
+
+    setSendingOtp(true);
 
     try {
       const payload = {
