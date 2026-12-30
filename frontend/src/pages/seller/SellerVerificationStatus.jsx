@@ -45,6 +45,20 @@ const documentLabels = {
   authorization: "Brand Authorization Letter",
 };
 
+const documentAllowedTypes = {
+  nid_front: ["image/jpeg", "image/png", "application/pdf"],
+  nid_back: ["image/jpeg", "image/png", "application/pdf"],
+  trade_license: ["image/jpeg", "application/pdf"],
+  authorization: ["application/pdf"],
+};
+
+const documentAcceptAttributes = {
+  nid_front: ".jpg,.jpeg,.png,.pdf",
+  nid_back: ".jpg,.jpeg,.png,.pdf",
+  trade_license: ".jpg,.jpeg,.pdf",
+  authorization: ".pdf",
+};
+
 const statusLabels = {
   not_submitted: "Not submitted",
   pending_review: "Pending review",
@@ -241,10 +255,17 @@ function SellerVerificationStatus() {
   const uploadDocument = async (documentType, file) => {
     if (!file) return;
 
-    const allowedTypes = ["image/jpeg", "image/png", "application/pdf"];
+    const allowedTypes =
+      documentAllowedTypes[documentType] || [];
 
     if (!allowedTypes.includes(file.type)) {
-      setError("Only JPG, PNG, and PDF files are accepted.");
+      setError(
+        documentType === "authorization"
+          ? "Only PDF files are accepted for brand authorization."
+          : documentType === "trade_license"
+            ? "Only JPG and PDF files are accepted for the trade license."
+            : "Only JPG, PNG, and PDF files are accepted."
+      );
       return;
     }
 
@@ -469,7 +490,9 @@ function SellerVerificationStatus() {
             {uploading === documentType ? "Uploading..." : "Choose file"}
             <input
               type="file"
-              accept=".jpg,.jpeg,.png,.pdf"
+              accept={
+                documentAcceptAttributes[documentType] || ".jpg,.jpeg,.png,.pdf"
+              }
               className="hidden"
               disabled={!isEditable || uploading === documentType}
               onChange={(event) => {
