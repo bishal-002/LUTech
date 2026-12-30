@@ -56,10 +56,9 @@ const protect = async (req, res, next) => {
       });
     }
 
-    if (
-      decoded.tokenType &&
-      decoded.tokenType !== "access"
-    ) {
+    // Only access tokens are permitted. Missing or incorrect
+    // token types are rejected.
+    if (decoded.tokenType !== "access") {
       return res.status(401).json({
         message: "Invalid access token.",
       });

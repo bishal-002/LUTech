@@ -124,7 +124,10 @@ function ApprovedSellerRoute() {
     return <Navigate to={getRoleDestination(user)} replace />;
   }
 
-  if (user.sellerStatus !== "approved") {
+  if (
+    user.sellerStatus !== "approved" ||
+    user.verificationStatus !== "approved"
+  ) {
     return <Navigate to="/seller/pending" replace />;
   }
 

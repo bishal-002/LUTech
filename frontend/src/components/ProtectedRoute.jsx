@@ -34,9 +34,16 @@ function ProtectedRoute({ allowedRoles = [] }) {
     );
   }
 
-  // Seller approval is checked separately by the seller
-  // workspace route in App.jsx. This component only checks
-  // authentication and role access.
+  // Sellers must have both sellerStatus and verificationStatus
+  // approved to access the seller workspace.
+  if (
+    user.role === "seller" &&
+    (user.sellerStatus !== "approved" ||
+      user.verificationStatus !== "approved")
+  ) {
+    return <Navigate to="/seller/pending" replace />;
+  }
+
   return <Outlet />;
 }
 
