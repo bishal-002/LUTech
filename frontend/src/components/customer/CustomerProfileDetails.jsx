@@ -275,6 +275,28 @@ function CustomerProfileDetails() {
       return;
     }
 
+    const normalizeBdPhone = (phone) => {
+      const value = String(phone || "").replace(/[\s-]/g, "");
+
+      if (value.startsWith("01")) {
+        return `+880${value.slice(1)}`;
+      }
+
+      return value;
+    };
+
+    const normalizedPhone = normalizeBdPhone(form.phone);
+
+    if (
+      normalizedPhone &&
+      !/^(?:\+8801|01)[3-9]\d{8}$/.test(normalizedPhone)
+    ) {
+      setError(
+        "Enter a valid Bangladesh phone number, such as +8801XXXXXXXXX."
+      );
+      return;
+    }
+
     setSaving(true);
 
     try {
@@ -1085,10 +1107,10 @@ function CustomerProfileDetails() {
                       className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]"
                     >
                       {[
-                        ["brand", "Brand"],
-                        ["model", "Model"],
-                        ["category", "Category"],
-                      ].map(([field, label]) => (
+                        ["brand", "Brand", 80],
+                        ["model", "Model", 100],
+                        ["category", "Category", 80],
+                      ].map(([field, label, maxLength]) => (
                         <label
                           key={field}
                           className="text-xs font-semibold text-[#20332B]"
@@ -1097,6 +1119,7 @@ function CustomerProfileDetails() {
 
                           <input
                             type="text"
+                            maxLength={maxLength}
                             value={device[field] || ""}
                             onChange={(e) =>
                               updateDevice(index, field, e.target.value)

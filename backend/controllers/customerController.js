@@ -239,9 +239,18 @@ const updateCustomerProfile = async (req, res) => {
           "postalCode",
         ];
 
+        const textFieldMaxLengths = {
+          recipientName: 80,
+          recipientPhone: 120,
+          division: 120,
+          district: 120,
+          area: 120,
+          streetAddress: 200,
+          postalCode: 120,
+        };
+
         const invalidField = textFields.some((field) => {
-          const maxLength =
-            field === "streetAddress" ? 200 : 120;
+          const maxLength = textFieldMaxLengths[field];
 
           return (
             item[field] !== undefined &&
@@ -406,6 +415,12 @@ const updateCustomerProfile = async (req, res) => {
         });
       }
 
+      const deviceFieldMaxLengths = {
+        brand: 80,
+        model: 100,
+        category: 80,
+      };
+
       const validDevices = ownedDevices.every((device) =>
         isPlainObject(device) &&
         ["brand", "model", "category"].every(
@@ -413,7 +428,7 @@ const updateCustomerProfile = async (req, res) => {
             device[field] === undefined ||
             (
               typeof device[field] === "string" &&
-              device[field].trim().length <= 100
+              device[field].trim().length <= deviceFieldMaxLengths[field]
             )
         )
       );
