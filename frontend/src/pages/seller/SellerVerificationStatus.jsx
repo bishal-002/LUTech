@@ -321,6 +321,48 @@ function SellerVerificationStatus() {
     setSuccess("");
 
     try {
+      const payload = {
+        kyc: {
+          businessType: kyc.businessType,
+          requestedSellerType: kyc.requestedSellerType,
+          ownerName: kyc.ownerName,
+          ownerPhone: kyc.ownerPhone,
+          nidNumber: kyc.nidNumber,
+          legalBusinessName: kyc.legalBusinessName,
+          tradeLicenseNumber: kyc.tradeLicenseNumber,
+          tinNumber: kyc.tinNumber,
+          binNumber: kyc.binNumber,
+        },
+        warehouseAddress: kyc.warehouseAddress,
+      };
+
+      let draftResponse;
+
+      try {
+        draftResponse = await saveSellerKycDraft(payload);
+      } catch (draftError) {
+        setError(
+          draftError.response?.data?.message ||
+            "Unable to save your KYC draft."
+        );
+        return;
+      }
+
+      if (draftResponse?.kyc) {
+        setKyc((current) => ({
+          ...current,
+          ...draftResponse.kyc,
+          warehouseAddress: {
+            ...current.warehouseAddress,
+            ...(draftResponse.kyc.warehouseAddress || {}),
+          },
+        }));
+      }
+
+      if (draftResponse?.verificationStatus) {
+        setVerificationStatus(draftResponse.verificationStatus);
+      }
+
       const response = await sendSellerPhoneOtp();
       setSuccess(response.message || "OTP sent to your owner phone.");
     } catch (err) {
