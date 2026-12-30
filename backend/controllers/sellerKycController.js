@@ -283,12 +283,28 @@ const saveKycDraft = async (req, res) => {
     if (
       Object.prototype.hasOwnProperty.call(payload, "ownerPhone")
     ) {
-      const normalizedPhone = normalizeBdPhone(payload.ownerPhone);
+      const rawOwnerPhone =
+        typeof payload.ownerPhone === "string"
+          ? payload.ownerPhone.trim()
+          : "";
 
-      if (!normalizedPhone) {
+      const normalizedPhone = rawOwnerPhone
+        ? normalizeBdPhone(rawOwnerPhone)
+        : "";
+
+      if (rawOwnerPhone && !normalizedPhone) {
         return res.status(400).json({
           message: "Provide a valid Bangladesh phone number.",
         });
+      }
+
+      const previousOwnerPhone = user.kyc.ownerPhone || "";
+
+      if (normalizedPhone !== previousOwnerPhone) {
+        user.kyc.ownerPhoneVerified = false;
+        user.sellerKycPhoneOtp.otpHash = undefined;
+        user.sellerKycPhoneOtp.otpExpiresAt = null;
+        user.sellerKycPhoneOtp.otpAttempts = 0;
       }
 
       user.kyc.ownerPhone = normalizedPhone;
@@ -360,9 +376,16 @@ const saveKycDraft = async (req, res) => {
       }
 
       if (Object.prototype.hasOwnProperty.call(address, "phone")) {
-        const normalizedPhone = normalizeBdPhone(address.phone);
+        const rawPhone =
+          typeof address.phone === "string"
+            ? address.phone.trim()
+            : "";
 
-        if (!normalizedPhone) {
+        const normalizedPhone = rawPhone
+          ? normalizeBdPhone(rawPhone)
+          : "";
+
+        if (rawPhone && !normalizedPhone) {
           return res.status(400).json({
             message:
               "Provide a valid Bangladesh warehouse contact phone.",
