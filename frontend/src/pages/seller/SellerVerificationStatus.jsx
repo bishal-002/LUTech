@@ -719,6 +719,7 @@ function SellerVerificationStatus() {
               <Field
                 label="Owner's full legal name"
                 required
+                maxLength={120}
                 value={kyc.ownerName}
                 onChange={(value) => updateField("ownerName", value)}
                 placeholder="Name as shown on NID or passport"
@@ -727,6 +728,7 @@ function SellerVerificationStatus() {
               <Field
                 label="NID or passport number"
                 required
+                maxLength={30}
                 value={kyc.nidNumber}
                 onChange={(value) => updateField("nidNumber", value)}
                 placeholder="Enter NID or passport number"
@@ -736,6 +738,7 @@ function SellerVerificationStatus() {
                 <Field
                   label="Owner's Bangladesh mobile number"
                   required
+                  maxLength={20}
                   value={kyc.ownerPhone}
                   onChange={(value) => {
                     updateField("ownerPhone", value);
@@ -832,6 +835,7 @@ function SellerVerificationStatus() {
                 <Field
                   label="Street address"
                   required
+                  maxLength={300}
                   value={kyc.warehouseAddress.street}
                   onChange={(value) => updateWarehouse("street", value)}
                   placeholder="House, road, area"
@@ -840,12 +844,14 @@ function SellerVerificationStatus() {
 
               <Field
                 label="City"
+                maxLength={100}
                 value={kyc.warehouseAddress.city}
                 onChange={(value) => updateWarehouse("city", value)}
               />
 
               <Field
                 label="District"
+                maxLength={100}
                 value={kyc.warehouseAddress.district}
                 onChange={(value) => updateWarehouse("district", value)}
               />
@@ -853,6 +859,7 @@ function SellerVerificationStatus() {
               <Field
                 label="Postal code"
                 required
+                maxLength={20}
                 value={kyc.warehouseAddress.postalCode}
                 onChange={(value) => updateWarehouse("postalCode", value)}
               />
@@ -860,6 +867,7 @@ function SellerVerificationStatus() {
               <Field
                 label="Warehouse contact person"
                 required
+                maxLength={120}
                 value={kyc.warehouseAddress.contactPerson}
                 onChange={(value) => updateWarehouse("contactPerson", value)}
               />
@@ -867,6 +875,7 @@ function SellerVerificationStatus() {
               <Field
                 label="Warehouse contact phone"
                 required
+                maxLength={20}
                 value={kyc.warehouseAddress.phone}
                 onChange={(value) => updateWarehouse("phone", value)}
                 placeholder="01XXXXXXXXX"
