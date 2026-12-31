@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import axios from "axios";
+import axiosClient from "../../api/axiosClient";
 
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
@@ -37,14 +37,7 @@ function Cart() {
       }
 
       try {
-        const response = await axios.get(
-          "http://localhost:5000/api/cart",
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
+        const response = await axiosClient.get("/cart");
 
         const formattedItems = (response.data.items || [])
           .map((cartItem) => {
@@ -137,14 +130,9 @@ function Cart() {
     try {
       setError("");
 
-      const response = await axios.patch(
-        `http://localhost:5000/api/cart/${cartItemId}`,
-        { quantity },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
+      const response = await axiosClient.patch(
+        `/cart/${cartItemId}`,
+        { quantity }
       );
 
       setCartItems((items) =>
@@ -180,14 +168,7 @@ function Cart() {
     try {
       setError("");
 
-      await axios.delete(
-        `http://localhost:5000/api/cart/${cartItemId}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      await axiosClient.delete(`/cart/${cartItemId}`);
 
       setCartItems((items) =>
         items.filter(
