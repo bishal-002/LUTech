@@ -764,7 +764,13 @@ function SellerProductForm() {
         <Section title="Warranty & Returns">
           <Field label="Warranty Type">
             <select className={inputClass} value={form.warrantyType}
-              onChange={(e) => update("warrantyType", e.target.value)}>
+              onChange={(e) => {
+                const nextWarrantyType = e.target.value;
+                update("warrantyType", nextWarrantyType);
+                if (nextWarrantyType === "No Warranty") {
+                  update("warrantyPolicy", "");
+                }
+              }}>
               {WARRANTY_TYPES.map((value) => <option key={value}>{value}</option>)}
             </select>
           </Field>
