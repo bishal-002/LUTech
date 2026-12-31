@@ -7,6 +7,7 @@ const {
 const {
   getCustomerOrders,
   getCustomerOrderById,
+  cancelCustomerOrder,
 } = require("../controllers/orderController");
 
 const {
@@ -30,6 +31,11 @@ router.get(
 router.get(
   "/:id",
   getCustomerOrderById
+);
+
+router.patch(
+  "/:id/cancel",
+  cancelCustomerOrder
 );
 
 module.exports = router;
