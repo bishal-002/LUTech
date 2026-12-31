@@ -30,9 +30,15 @@ const refundSchema = new mongoose.Schema({
   disputeId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "Dispute",
-    required: true,
-    unique: true,
+    default: null,
     index: true,
+  },
+  cancellationOrderId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Order",
+    default: null,
+    unique: true,
+    sparse: true,
   },
   orderId: {
     type: mongoose.Schema.Types.ObjectId,
