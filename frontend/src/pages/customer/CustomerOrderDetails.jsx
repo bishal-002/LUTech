@@ -46,6 +46,10 @@ function formatDate(value) {
   });
 }
 
+function formatPaymentMethod(paymentMethod) {
+  return paymentMethod === "WALLET" ? "LUTech Wallet" : "Cash on Delivery";
+}
+
 function StatusBadge({ status }) {
   const normalized = status || "pending";
 
@@ -534,7 +538,7 @@ function CustomerOrderDetails() {
                   <p className="text-xs text-[#89958D]">Payment</p>
 
                   <p className="mt-1 text-sm font-bold text-[#20332B]">
-                    Cash on Delivery
+                    {formatPaymentMethod(order.paymentMethod)}
                   </p>
 
                   <p className="mt-1 text-xs capitalize text-[#89958D]">
@@ -832,7 +836,7 @@ function CustomerOrderDetails() {
                     </p>
 
                     <p className="mt-1 font-semibold text-[#20332B]">
-                      Cash on Delivery
+                      {formatPaymentMethod(order.paymentMethod)}
                     </p>
                   </div>
 
