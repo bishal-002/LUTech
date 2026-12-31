@@ -137,7 +137,8 @@ const changeOrderStatus = async (
   order,
   status,
   actor = null,
-  refusalNote = ""
+  refusalNote = "",
+  customerCodCancellationOnly = false
 ) => {
   const transitions = {
     pending: ["confirmed", "cancelled"],
