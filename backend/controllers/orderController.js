@@ -167,12 +167,41 @@ const changeOrderStatus = async (
         cancelledOrder = null;
         restockEvents = [];
 
+        // --------------------------------------------------
+        // LOAD CURRENT ORDER INSIDE THE TRANSACTION
+        // --------------------------------------------------
         const currentOrder = await Order.findById(
           order._id
         ).session(session);
 
+        if (!currentOrder) {
+          return;
+        }
+
+        // --------------------------------------------------
+        // CUSTOMER COD CANCELLATION VALIDATION
+        // --------------------------------------------------
+        if (customerCodCancellationOnly) {
+          // Only pending or confirmed COD orders may be cancelled by a customer
+          if (
+            currentOrder.paymentMethod !== "COD" ||
+            !["pending", "confirmed"].includes(currentOrder.status)
+          ) {
+            throw createOrderStatusError(
+              "Only pending or confirmed COD orders can be cancelled by the customer.",
+              400
+            );
+          }
+          // Reject if the actor is not a customer
+          if (actor?.role !== "customer") {
+            throw createOrderStatusError(
+              "Only the customer can cancel a COD order.",
+              403
+            );
+          }
+        }
+
         if (
-          !currentOrder ||
           !transitions[currentOrder.status]?.includes(status)
         ) {
           return;
@@ -702,6 +731,72 @@ const getCustomerOrderById = async (req, res) => {
 };
 
 // ======================================================
+// CANCEL CUSTOMER ORDER
+// ======================================================
+
+exports.cancelCustomerOrder = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+
+    // Validate orderId format
+    if (!orderId || !/^[0-9a-fA-F]{24}$/.test(orderId)) {
+      return res.status(400).json({ message: "Invalid order identifier." });
+    }
+
+    // Verify that the caller is a customer (has a user document)
+    const customerId = req.user?._id;
+    if (!customerId) {
+      return res.status(401).json({ message: "Authentication required." });
+    }
+
+    // Find the order – it must belong to the requesting customer
+    const order = await Order.findOne({
+      _id: orderId,
+      customerId,
+    }).lean();
+
+    if (!order) {
+      return res.status(404).json({ message: "Order not found or does not belong to you." });
+    }
+
+    // Allow cancellation only for pending or confirmed COD orders
+    if (order.paymentMethod !== "COD") {
+      return res.status(400).json({ message: "Only COD orders can be cancelled." });
+    }
+
+    if (!["pending", "confirmed"].includes(order.status)) {
+      return res.status(400).json({
+        message: `Order status "${order.status}" cannot be cancelled. Only pending or confirmed orders are eligible.`,
+      });
+    }
+
+    // Reuse the existing transactional changeOrderStatus logic
+    const updated = await changeOrderStatus(
+      order,
+      "cancelled",
+      req.user,
+      "",
+      true,
+    );
+
+    if (!updated) {
+      return res.status(400).json({ message: "Cancellation failed." });
+    }
+
+    return res.status(200).json({
+      message: "Order cancelled successfully.",
+      order,
+    });
+  } catch (err) {
+    console.error("[cancelCustomerOrder] error:", err);
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({ message: err.message });
+    }
+    return res.status(500).json({ message: "Internal server error." });
+  }
+};
+
+// ======================================================
 // GET ALL ADMIN ORDERS
 // ======================================================
 
@@ -866,4 +961,5 @@ module.exports = {
 
   getCustomerOrders,
   getCustomerOrderById,
+  cancelCustomerOrder,
 };
