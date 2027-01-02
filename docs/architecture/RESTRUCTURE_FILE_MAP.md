@@ -1,4 +1,4 @@
-# RESTRUCTURE_FILE_MAP.md
+﻿# RESTRUCTURE_FILE_MAP.md
 
 This document organizes the LUTech codebase into logical file groups and specifies proposed directory movements for improved modularity. Only folder/file reorganisation is described. No source code, API endpoints, database schemas, or business logic are changed.
 
@@ -149,3 +149,224 @@ Frontend services are organized by functional domain, consistent with the contro
 | `frontend/src/services/sellerService.js` | `frontend/src/services/seller/sellerService.js` | Seller | Internal: `import axiosClient from "../api/axiosClient"` becomes `import axiosClient from "../../api/axiosClient"`. Update `from "../../services/sellerService"` to `from "../../services/seller/sellerService"` in 7 files: `pages/seller/SellerDashboard.jsx`, `pages/seller/SellerDisputes.jsx`, `pages/seller/SellerOrders.jsx`, `pages/seller/SellerPayouts.jsx`, `pages/seller/SellerReviews.jsx`, `pages/seller/SellerStoreProfile.jsx`, `pages/seller/SellerVerificationStatus.jsx`. |
 | `frontend/src/services/userService.js` | `frontend/src/services/user/userService.js` | User | Internal: `import axiosClient from "../api/axiosClient"` becomes `import axiosClient from "../../api/axiosClient"`. Update `from "../../services/userService"` to `from "../../services/user/userService"` in 8 files: `components/customer/CustomerProfileDetails.jsx`, `pages/customer/Checkout.jsx`, `pages/customer/CustomerAccountDashboard.jsx`, `pages/customer/CustomerAddressBook.jsx`, `pages/customer/CustomerMyGear.jsx`, `pages/customer/CustomerNotificationPreferences.jsx`, `pages/customer/CustomerWishlist.jsx`, `pages/public/ProductDetails.jsx`. |
 | `frontend/src/services/walletService.js` | `frontend/src/services/wallet/walletService.js` | Wallet | Internal: `import axiosClient from "../api/axiosClient"` becomes `import axiosClient from "../../api/axiosClient"`. Update `from "../../services/walletService"` to `from "../../services/wallet/walletService"` in 4 files: `pages/admin/AdminWalletDeposits.jsx`, `pages/customer/Checkout.jsx`, `pages/customer/CustomerAccountDashboard.jsx`, `pages/customer/CustomerWallet.jsx`. |
+
+
+## 7. Proposed Backend Directory Structure
+
+The tree below reflects every existing backend file/folder and all proposed moves from Sections 3–5. Files marked `→` are moved; files without an arrow remain in their current location (per Section 2). Filenames are preserved; only subfolder placement changes.
+
+```
+backend/
+├── .env                                     (stays – Section 2)
+├── .env.example                             (stays – Section 2)
+├── package.json                             (stays – Section 2)
+├── package-lock.json                        (stays – Section 2)
+├── server.js                                (stays – Section 2)
+├── config/
+│   ├── db.js                                (stays – Section 2)
+│   └── adminPermissions.js                  (stays – Section 2)
+├── middleware/                              (stays flat – Section 2)
+│   ├── adminLoginAlertMiddleware.js
+│   ├── adminPermissionMiddleware.js
+│   ├── authMiddleware.js
+│   ├── customerOnly.js
+│   ├── productCompatibilityMiddleware.js
+│   ├── productUploadMiddleware.js
+│   ├── productValidationMiddleware.js
+│   ├── sellerKycUploadMiddleware.js
+│   ├── validateAdminTargetEmail.js
+│   └── walletReceiptUploadMiddleware.js
+├── models/                                  (stays flat – Section 2)
+│   ├── AdminProfile.js
+│   ├── AuditLog.js
+│   ├── Brand.js
+│   ├── Cart.js
+│   ├── Category.js
+│   ├── Device.js
+│   ├── Dispute.js
+│   ├── Order.js
+│   ├── Payout.js
+│   ├── PlatformSettings.js
+│   ├── Product.js
+│   ├── ProductCompatibility.js
+│   ├── Refund.js
+│   ├── Review.js
+│   ├── SellerApplication.js
+│   ├── SellerRecovery.js
+│   ├── User.js
+│   ├── Wallet.js
+│   ├── WalletDeposit.js
+│   ├── WalletTransaction.js
+│   └── WarrantyReminder.js
+├── utils/
+│   └── sendEmail.js                         (stays – Section 2)
+├── jobs/
+│   └── warrantyReminderJob.js               (stays – Section 2)
+├── controllers/
+│   ├── admin/
+│   │   ├── adminController.js               → from backend/controllers/adminController.js
+│   │   ├── adminPayoutController.js         → from backend/controllers/adminPayoutController.js
+│   │   ├── adminProfileController.js        → from backend/controllers/adminProfileController.js
+│   │   ├── adminSecurityController.js       → from backend/controllers/adminSecurityController.js
+│   │   └── auditLogController.js            → from backend/controllers/auditLogController.js
+│   ├── auth/
+│   │   └── authController.js                → from backend/controllers/authController.js
+│   ├── cart/
+│   │   └── cartController.js                → from backend/controllers/cartController.js
+│   ├── catalog/
+│   │   └── catalogController.js             → from backend/controllers/catalogController.js
+│   ├── checkout/
+│   │   └── checkoutController.js            → from backend/controllers/checkoutController.js
+│   ├── customer/
+│   │   └── customerController.js            → from backend/controllers/customerController.js
+│   ├── device/
+│   │   └── deviceController.js              → from backend/controllers/deviceController.js
+│   ├── dispute/
+│   │   └── disputeController.js             → from backend/controllers/disputeController.js
+│   ├── order/
+│   │   └── orderController.js               → from backend/controllers/orderController.js
+│   ├── payout/
+│   │   └── payoutController.js              → from backend/controllers/payoutController.js
+│   ├── platform/
+│   │   └── platformSettingsController.js    → from backend/controllers/platformSettingsController.js
+│   ├── product/
+│   │   ├── productController.js             → from backend/controllers/productController.js
+│   │   ├── productCreationController.js     → from backend/controllers/productCreationController.js
+│   │   ├── productCompatibilityController.js → from backend/controllers/productCompatibilityController.js
+│   │   ├── productModerationController.js   → from backend/controllers/productModerationController.js
+│   │   ├── productProofController.js        → from backend/controllers/productProofController.js
+│   │   └── productUploadController.js       → from backend/controllers/productUploadController.js
+│   ├── refund/
+│   │   └── refundController.js              → from backend/controllers/refundController.js
+│   ├── review/
+│   │   ├── reviewController.js              → from backend/controllers/reviewController.js
+│   │   └── reviewModerationController.js    → from backend/controllers/reviewModerationController.js
+│   ├── seller/
+│   │   ├── sellerApprovalController.js      → from backend/controllers/sellerApprovalController.js
+│   │   ├── sellerCatalogController.js       → from backend/controllers/sellerCatalogController.js
+│   │   ├── sellerKycAdminController.js      → from backend/controllers/sellerKycAdminController.js
+│   │   ├── sellerKycController.js           → from backend/controllers/sellerKycController.js
+│   │   ├── sellerRecoveryController.js      → from backend/controllers/sellerRecoveryController.js
+│   │   └── sellerTierController.js          → from backend/controllers/sellerTierController.js
+│   ├── user/
+│   │   └── userController.js                → from backend/controllers/userController.js
+│   └── wallet/
+│       ├── walletController.js              → from backend/controllers/walletController.js
+│       └── walletReceiptController.js       → from backend/controllers/walletReceiptController.js
+├── routes/
+│   ├── admin/
+│   │   ├── adminDisputeRoutes.js            → from backend/routes/adminDisputeRoutes.js
+│   │   ├── adminPayoutRoutes.js             → from backend/routes/adminPayoutRoutes.js
+│   │   ├── adminProfileRoutes.js            → from backend/routes/adminProfileRoutes.js
+│   │   ├── adminRefundRoutes.js             → from backend/routes/adminRefundRoutes.js
+│   │   ├── adminReviewRoutes.js             → from backend/routes/adminReviewRoutes.js
+│   │   ├── adminRoutes.js                   → from backend/routes/adminRoutes.js
+│   │   ├── adminSecurityRoutes.js           → from backend/routes/adminSecurityRoutes.js
+│   │   ├── adminWalletRoutes.js             → from backend/routes/adminWalletRoutes.js
+│   │   ├── auditLogRoutes.js                → from backend/routes/auditLogRoutes.js
+│   │   └── testEmailRoute.js                → from backend/routes/testEmailRoute.js
+│   ├── cart/
+│   │   └── cartRoutes.js                    → from backend/routes/cartRoutes.js
+│   ├── catalog/
+│   │   └── catalogRoutes.js                 → from backend/routes/catalogRoutes.js
+│   ├── checkout/
+│   │   └── customerOrderRoutes.js           → from backend/routes/customerOrderRoutes.js
+│   ├── dispute/
+│   │   └── disputeRoutes.js                 → from backend/routes/disputeRoutes.js
+│   ├── order/
+│   │   └── orderRoutes.js                   → from backend/routes/orderRoutes.js
+│   ├── payout/
+│   │   └── payoutRoutes.js                  → from backend/routes/payoutRoutes.js
+│   ├── platform/
+│   │   └── platformSettingsRoutes.js        → from backend/routes/platformSettingsRoutes.js
+│   ├── product/
+│   │   ├── productModerationRoutes.js       → from backend/routes/productModerationRoutes.js
+│   │   └── productRoutes.js                 → from backend/routes/productRoutes.js
+│   ├── review/
+│   │   └── reviewRoutes.js                  → from backend/routes/reviewRoutes.js
+│   ├── seller/
+│   │   ├── sellerDisputeRoutes.js           → from backend/routes/sellerDisputeRoutes.js
+│   │   ├── sellerKycRoutes.js               → from backend/routes/sellerKycRoutes.js
+│   │   ├── sellerProfileRoutes.js           → from backend/routes/sellerProfileRoutes.js
+│   │   ├── sellerRecoveryRoutes.js          → from backend/routes/sellerRecoveryRoutes.js
+│   │   ├── sellerReviewRoutes.js            → from backend/routes/sellerReviewRoutes.js
+│   │   └── sellerRoutes.js                  → from backend/routes/sellerRoutes.js
+│   ├── user/
+│   │   └── userRoutes.js                    → from backend/routes/userRoutes.js
+│   └── wallet/
+│       └── walletRoutes.js                  → from backend/routes/walletRoutes.js
+├── services/
+│   ├── admin/
+│   │   ├── adminPolicyService.js            → from backend/services/adminPolicyService.js
+│   │   ├── adminSecurityService.js          → from backend/services/adminSecurityService.js
+│   │   └── auditLogService.js               → from backend/services/auditLogService.js
+│   ├── auth/
+│   │   └── smsService.js                    → from backend/services/smsService.js
+│   ├── order/
+│   │   └── warrantyService.js               → from backend/services/warrantyService.js
+│   ├── payout/
+│   │   ├── payoutEncryptionService.js       → from backend/services/payoutEncryptionService.js
+│   │   └── payoutService.js                 → from backend/services/payoutService.js
+│   ├── platform/
+│   │   └── platformSettingsService.js       → from backend/services/platformSettingsService.js
+│   ├── product/
+│   │   ├── productNotificationService.js    → from backend/services/productNotificationService.js
+│   │   ├── productStorageService.js         → from backend/services/productStorageService.js
+│   │   └── productValidationService.js      → from backend/services/productValidationService.js
+│   ├── seller/
+│   │   ├── sellerKycService.js              → from backend/services/sellerKycService.js
+│   │   ├── sellerKycStorageService.js       → from backend/services/sellerKycStorageService.js
+│   │   └── sellerMetricsService.js          → from backend/services/sellerMetricsService.js
+│   └── wallet/
+│       ├── walletMoneyService.js            → from backend/services/walletMoneyService.js
+│       └── walletReceiptStorageService.js   → from backend/services/walletReceiptStorageService.js
+├── scripts/
+│   ├── bootstrap/
+│   │   ├── bootstrapSuperAdmin.js
+│   │   └── createAdmin.js
+│   ├── diagnostics/
+│   │   ├── mongoCheck.js
+│   │   ├── syntaxCheck.js
+│   │   └── testConnection.js
+│   ├── migrations/
+│   │   ├── createDisputeRefundIndexes.js
+│   │   ├── createReviewIndexes.js
+│   │   ├── createWalletPurchaseIndex.js
+│   │   ├── createWalletRefundIndex.js
+│   │   ├── migrateAdminFullName.js
+│   │   ├── migrateAdminIntegrations.js
+│   │   └── migratePayoutDetails.js
+│   └── probes/
+│       ├── driverProbe.js
+│       └── returnShape.js
+├── tests/
+│   ├── e2e/
+│   │   └── controller.e2e.test.js
+│   ├── integration/
+│   │   └── checkoutController.integration.test.js
+│   └── unit/
+│       └── checkout.test.js
+├── private_uploads/                         (preserved – Section 2)
+│   ├── product-proofs/
+│   └── seller-kyc/
+└── public_uploads/                          (preserved – Section 2)
+    └── products/
+```
+
+### Summary of Mapped Destinations
+
+| Category | Total Files | Subfolders Created | Files Moved |
+|----------|-------------|---------------------|-------------|
+| Controllers | 33 | 17 (admin, auth, cart, catalog, checkout, customer, device, dispute, order, payout, platform, product, refund, review, seller, user, wallet) | 33 |
+| Routes | 28 | 13 (admin, cart, catalog, checkout, dispute, order, payout, platform, product, review, seller, user, wallet) | 28 |
+| Services | 16 | 8 (admin, auth, order, payout, platform, product, seller, wallet) | 16 |
+| Models | 21 | 0 (stay flat) | 0 |
+| Middleware | 13 | 0 (stay flat) | 0 |
+| Config | 2 | 0 (stay flat) | 0 |
+| Utils | 1 | 0 (stay flat) | 0 |
+| Jobs | 1 | 0 (stay flat) | 0 |
+| Scripts | 14 | 0 (existing structure preserved) | 0 |
+| Tests | 3 | 0 (existing structure preserved) | 0 |
+| Upload dirs | 4 | 0 (preserved) | 0 |
+
+All 77 mapped destinations (33 controllers + 28 routes + 16 services) appear in the tree above. No file has conflicting destinations across Sections 3–5. The 37 fixed-location files/folders (models, middleware, config, utils, jobs, root config files) are listed but remain exactly where they are per Section 2.
